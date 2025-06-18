@@ -1,0 +1,57 @@
+# Core Django and dependencies
+asgiref==3.8.1
+Django==4.2.16
+sqlparse==0.5.1
+typing_extensions==4.12.2
+
+# Django REST Framework and auth
+djangorestframework==3.14.0
+djangorestframework_simplejwt==5.3.0
+PyJWT==2.8.0
+
+# Database
+psycopg2-binary==2.9.9
+
+# Task queue
+celery==5.3.6
+redis==5.0.1
+django-celery-beat==2.5.0
+
+# WebSocket support
+channels==4.0.0
+channels-redis==4.2.0
+
+# Web server
+gunicorn==22.0.0
+uvicorn[standard]==0.32.1
+whitenoise==6.7.0
+
+# CORS and API docs
+django-cors-headers==4.3.1
+drf-yasg==1.21.7
+
+# Environment and utilities
+python-dotenv==1.0.0
+pillow==10.4.0
+requests==2.32.3
+urllib3==2.2.2
+certifi==2025.1.31
+charset-normalizer==3.4.1
+idna==3.6
+
+# Payment processing
+stripe==10.8.0
+
+# Logging
+python-json-logger==2.0.7
+
+# Development and testing
+pytest==8.3.3
+pytest-django==4.8.0
+coverage==7.6.1
+black==24.8.0
+flake8==7.1.1
+isort==5.13.2
+
+# Security
+cryptography>=42.0.0
