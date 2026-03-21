@@ -1,2 +1,6 @@
-# Payment integrations package
-from .factory import get_payment_processor, get_processor_config
+"""
+Payment Integrations Package
+"""
+from .factory import PaymentProcessorFactory, get_payment_processor
+
+__all__ = ['PaymentProcessorFactory', 'get_payment_processor']

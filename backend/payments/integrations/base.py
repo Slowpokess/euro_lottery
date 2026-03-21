@@ -1,174 +1,147 @@
 """
-Base classes and interfaces for payment processing integrations.
-Each payment provider should implement these interfaces.
+Base Payment Processor Interface
+
+Abstract class that all payment processors must implement.
 """
-
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional, List
-from decimal import Decimal
+from typing import Dict, Any, Optional
 
 
-class PaymentProcessorInterface(ABC):
-    """Interface that all payment processor classes must implement"""
+class BasePaymentProcessor(ABC):
+    """
+    Abstract base class for payment processors.
+    
+    All payment providers (Stripe, PayPal, etc.) must inherit from this
+    and implement all abstract methods.
+    """
+    
+    processor_type = None  # Must be defined by subclasses
     
     @abstractmethod
-    def create_payment(self, amount: Decimal, currency: str = 'USD', 
-                     description: str = None, metadata: Dict = None) -> Dict[str, Any]:
+    def create_payment(self, amount: float, description: str, metadata: Dict = None) -> Dict[str, Any]:
         """
-        Create a payment intent/order with the payment processor
+        Create a payment intent.
         
         Args:
-            amount: Amount to charge (in decimal)
-            currency: 3-letter currency code
-            description: Optional description for the payment
-            metadata: Additional data to store with the payment
-            
+            amount: Payment amount
+            description: Description of the payment
+            metadata: Additional metadata for the payment
+        
         Returns:
-            Dictionary with payment details including client token/keys
+            Dict with:
+                - success: bool
+                - id: str (payment/provider ID)
+                - status: str (pending, requires_action, etc.)
+                - client_secret: str (for frontend) - optional
+                - redirect_url: str (for PayPal) - optional
+                - error: str (if failed)
         """
         pass
     
     @abstractmethod
-    def confirm_payment(self, payment_id: str, payment_data: Dict = None) -> Dict[str, Any]:
+    def confirm_payment(self, payment_id: str, payment_data: Dict) -> Dict[str, Any]:
         """
-        Confirm a payment after user has completed their part
+        Confirm/complete a payment.
         
         Args:
-            payment_id: The ID of the payment from create_payment
-            payment_data: Additional data needed to confirm (e.g. token)
-            
-        Returns:
-            Dictionary with payment confirmation details
-        """
-        pass
-    
-    @abstractmethod
-    def get_payment_status(self, payment_id: str) -> Dict[str, Any]:
-        """
-        Get the current status of a payment
+            payment_id: Payment ID from create_payment
+            payment_data: Additional payment data
         
-        Args:
-            payment_id: The ID of the payment to check
-            
         Returns:
-            Dictionary with payment status and details
+            Dict with:
+                - success: bool
+                - status: str (succeeded, completed, failed)
+                - amount: float
+                - error: str (if failed)
         """
         pass
     
     @abstractmethod
     def cancel_payment(self, payment_id: str) -> Dict[str, Any]:
         """
-        Cancel a pending payment
+        Cancel a payment.
         
         Args:
-            payment_id: The ID of the payment to cancel
-            
+            payment_id: Payment ID to cancel
+        
         Returns:
-            Dictionary with cancellation result
+            Dict with:
+                - success: bool
+                - status: str (canceled, failed)
+                - error: str (if failed)
         """
         pass
     
     @abstractmethod
-    def refund_payment(self, payment_id: str, amount: Optional[Decimal] = None) -> Dict[str, Any]:
+    def get_payment_status(self, payment_id: str) -> Dict[str, Any]:
         """
-        Process a refund for a payment
+        Get the current status of a payment.
         
         Args:
-            payment_id: The ID of the payment to refund
-            amount: Amount to refund (None for full refund)
-            
-        Returns:
-            Dictionary with refund details
-        """
-        pass
-
-
-class PaymentMethodInterface(ABC):
-    """Interface for managing customer payment methods"""
-    
-    @abstractmethod
-    def create_customer(self, email: str, name: str = None, metadata: Dict = None) -> str:
-        """
-        Create a customer in the payment processor's system
+            payment_id: Payment ID
         
-        Args:
-            email: Customer email address
-            name: Optional customer name
-            metadata: Additional customer data
-            
         Returns:
-            Customer ID in the payment system
+            Dict with:
+                - status: str
+                - amount: float
+                - metadata: dict
         """
         pass
     
     @abstractmethod
-    def add_payment_method(self, customer_id: str, token: str) -> Dict[str, Any]:
+    def parse_webhook(self, payload: Dict, headers: Dict) -> Dict[str, Any]:
         """
-        Add a payment method to a customer
+        Parse and validate webhook from payment provider.
         
         Args:
-            customer_id: ID of the customer in the payment system
-            token: Payment method token from the frontend
-            
-        Returns:
-            Dictionary with payment method details
-        """
-        pass
-    
-    @abstractmethod
-    def list_payment_methods(self, customer_id: str) -> List[Dict[str, Any]]:
-        """
-        List all payment methods for a customer
+            payload: Webhook payload
+            headers: HTTP headers
         
-        Args:
-            customer_id: ID of the customer in the payment system
-            
         Returns:
-            List of payment methods
-        """
-        pass
-    
-    @abstractmethod
-    def delete_payment_method(self, payment_method_id: str) -> bool:
-        """
-        Delete a payment method
-        
-        Args:
-            payment_method_id: ID of the payment method to delete
-            
-        Returns:
-            True if successful, False otherwise
-        """
-        pass
-
-
-class WebhookHandlerInterface(ABC):
-    """Interface for handling webhooks from payment processors"""
-    
-    @abstractmethod
-    def parse_webhook(self, payload: Dict, headers: Dict = None) -> Dict[str, Any]:
-        """
-        Parse a webhook payload from the payment processor
-        
-        Args:
-            payload: The webhook payload
-            headers: HTTP headers from the webhook request
-            
-        Returns:
-            Parsed webhook data
+            Dict with:
+                - success: bool
+                - event_type: str (e.g., 'payment_intent.succeeded')
+                - data: dict (event data)
+                - error: str (if failed)
         """
         pass
     
     @abstractmethod
     def handle_webhook_event(self, event_type: str, event_data: Dict) -> bool:
         """
-        Process a webhook event
+        Handle a webhook event.
         
         Args:
-            event_type: Type of event (e.g., payment.succeeded)
-            event_data: Data associated with the event
-            
+            event_type: Type of event
+            event_data: Event data
+        
         Returns:
             True if handled successfully, False otherwise
         """
         pass
+    
+    @abstractmethod
+    def payout(self, amount: float, destination: str, metadata: Dict = None) -> Dict[str, Any]:
+        """
+        Send a payout (for withdrawals).
+        
+        Args:
+            amount: Amount to payout
+            destination: Destination (bank account, etc.)
+            metadata: Additional metadata
+        
+        Returns:
+            Dict with:
+                - success: bool
+                - payout_id: str
+                - status: str
+                - error: str (if failed)
+        """
+        pass
+    
+    def get_provider_info(self) -> Dict[str, Any]:
+        """Get information about this processor"""
+        return {
+            'type': self.processor_type,
+            'name': self.__class__.__name__,
+        }

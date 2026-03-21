@@ -56,6 +56,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'lottery_core.middleware.RequestMiddleware',  # Add request to thread local for logging
+    'users.middleware.RoleBasedAccessMiddleware',  # RBAC
+    'users.middleware.SecurityHeadersMiddleware',  # Security headers
+    'users.middleware.RequestLoggingMiddleware',  # Request logging
 ]
 
 ROOT_URLCONF = 'lottery_core.urls'
@@ -114,12 +117,25 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {
+            'min_length': 10,
+        }
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    # Custom validators
+    {
+        'NAME': 'users.validators.SpecialCharacterValidator',
+    },
+    {
+        'NAME': 'users.validators.ComplexityValidator',
+    },
+    {
+        'NAME': 'users.validators.NumericValidator',
     },
 ]
 
@@ -162,6 +178,20 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
+    'DEFAULT_THROTTLE_CLASSES': [
+        'api.throttling.AnonRateThrottle',
+        'api.throttling.UserRateThrottle',
+        'api.throttling.AuthRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/hour',
+        'user': '1000/hour',
+        'auth': '5/minute',
+        'payment': '10/hour',
+        'game': '60/minute',
+        'admin': '200/minute',
+        'support_chat': '30/minute',
+    }
 }
 
 # CORS settings
@@ -302,50 +332,50 @@ CELERY_TASK_TRACK_STARTED = True
 
 # Celery Beat schedule
 CELERY_BEAT_SCHEDULE = {
-    # Задачи для лотереи
+    # Lottery tasks
     'conduct-pending-draws': {
-        'task': 'lottery.tasks.conduct_pending_draws',
-        'schedule': 60.0 * 5,  # Каждые 5 минут
+        'task': 'lottery.celery_tasks.conduct_pending_draws',
+        'schedule': 300.0,  # Every 5 minutes
     },
     'schedule-next-draws': {
-        'task': 'lottery.tasks.schedule_next_draws',
-        'schedule': 60.0 * 60 * 12,  # Каждые 12 часов
+        'task': 'lottery.celery_tasks.schedule_next_draws',
+        'schedule': 43200.0,  # Every 12 hours
     },
-    'verify-draw-results': {
-        'task': 'lottery.tasks.verify_completed_draws',
-        'schedule': 60.0 * 30,  # Каждые 30 минут
+    'verify-completed-draws': {
+        'task': 'lottery.celery_tasks.verify_completed_draws',
+        'schedule': 1800.0,  # Every 30 minutes
     },
-    'check-ticket-winnings': {
-        'task': 'lottery.tasks.check_ticket_winnings',
-        'schedule': 60.0 * 15,  # Каждые 15 минут
-    },
-    
-    # Задачи для платежей
-    'process-pending-payouts': {
-        'task': 'payments.tasks.process_pending_payouts',
-        'schedule': 60.0 * 60,  # Каждый час
-    },
-    'check-pending-deposits': {
-        'task': 'payments.tasks.check_pending_deposits',
-        'schedule': 60.0 * 10,  # Каждые 10 минут
-    },
-    'retry-failed-deposits': {
-        'task': 'payments.tasks.retry_failed_deposits',
-        'schedule': 60.0 * 60 * 3,  # Каждые 3 часа
-    },
-    
-    # Задачи для уведомлений
-    'send-pending-notifications': {
-        'task': 'users.tasks.send_pending_notifications',
-        'schedule': 60.0 * 2,  # Каждые 2 минуты
+    'process-winning-tickets': {
+        'task': 'lottery.celery_tasks.process_winning_tickets',
+        'schedule': 900.0,  # Every 15 minutes
     },
     'send-upcoming-draw-reminders': {
-        'task': 'users.tasks.send_upcoming_draw_reminders',
-        'schedule': 60.0 * 60 * 6,  # Каждые 6 часов
+        'task': 'lottery.celery_tasks.send_upcoming_draw_reminders',
+        'schedule': 21600.0,  # Every 6 hours
+    },
+
+    # Payment tasks
+    'check-pending-deposits': {
+        'task': 'lottery.celery_tasks.check_pending_deposits',
+        'schedule': 600.0,  # Every 10 minutes
+    },
+    'retry-failed-deposits': {
+        'task': 'lottery.celery_tasks.retry_failed_deposits',
+        'schedule': 10800.0,  # Every 3 hours
+    },
+    'process-pending-payouts': {
+        'task': 'lottery.celery_tasks.process_pending_payouts',
+        'schedule': 3600.0,  # Every hour
+    },
+
+    # User tasks
+    'send-pending-notifications': {
+        'task': 'users.tasks.send_pending_notifications',
+        'schedule': 120.0,  # Every 2 minutes
     },
     'clean-old-notifications': {
         'task': 'users.tasks.clean_old_notifications',
-        'schedule': 60.0 * 60 * 24,  # Ежедневно
+        'schedule': 86400.0,  # Daily
     },
 }
 
