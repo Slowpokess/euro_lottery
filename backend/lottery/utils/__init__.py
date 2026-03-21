@@ -1,1 +1,3 @@
-# Lottery utilities package
+"""
+Lottery utility modules
+"""

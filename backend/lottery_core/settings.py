@@ -28,7 +28,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Third-party apps
     'rest_framework',
     'rest_framework_simplejwt',
@@ -36,12 +36,12 @@ INSTALLED_APPS = [
     'corsheaders',
     'django_celery_beat',
     'drf_yasg',
-    'channels',  # WebSocket support
-    
+
     # Local apps
     'users',
     'lottery',
     'payments',
+    'games',  # New: Game Engine
 ]
 
 MIDDLEWARE = [
@@ -84,29 +84,23 @@ WSGI_APPLICATION = 'lottery_core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-# Используем PostgreSQL для всех окружений для консистентности
-# Это предотвращает проблемы с миграциями и поведением БД
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME', 'eurolottery'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
-        'HOST': os.getenv('DB_HOST', 'localhost'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        'OPTIONS': {
-            'connect_timeout': 10,
-        },
-    }
-}
-
-# Для локального тестирования можно использовать SQLite если необходимо
-# Установите переменную окружения USE_SQLITE=True
-if os.getenv('USE_SQLITE', 'False') == 'True':
+# Для разработки используем SQLite, для продакшена - PostgreSQL
+if DEBUG:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME', 'euro_lottery'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', 'localhost'),
+            'PORT': os.getenv('DB_PORT', '5432'),
         }
     }
 
@@ -170,7 +164,7 @@ REST_FRAMEWORK = {
 }
 
 # CORS settings
-CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost,http://127.0.0.1,http://localhost:3000,http://127.0.0.1:3000').split(',')
+CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',')
 CORS_ALLOW_CREDENTIALS = True
 
 # JWT settings
@@ -195,17 +189,12 @@ SIMPLE_JWT = {
 }
 
 # Email settings
-# В разработке используем консольный бэкенд для отладки
-if DEBUG:
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-else:
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-    EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
-    EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
-    EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
-    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
-
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@eurolottery.com')
 
 # Site settings
@@ -277,23 +266,27 @@ SECURE_HSTS_PRELOAD = os.getenv('SECURE_HSTS_PRELOAD', 'False') == 'True'
 CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN', '')
 
 # Celery settings
-# Используем Redis для всех окружений для консистентности
-REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
-REDIS_PORT = os.getenv('REDIS_PORT', '6379')
-REDIS_DB = os.getenv('REDIS_DB', '0')
-REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
-
-# Формируем URL для Redis
-if REDIS_PASSWORD:
-    CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', f'redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}')
-    CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', f'redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}')
+# В режиме разработки используем memory, в продакшне - Redis
+if DEBUG:
+    CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'memory://')
+    CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'cache')
+    CELERY_CACHE_BACKEND = 'django-cache'
+    CELERY_TASK_ALWAYS_EAGER = True  # Выполнять задачи немедленно (без воркера)
 else:
-    CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}')
-    CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}')
-
-# В режиме разработки можно включить eager mode для упрощения тестирования
-# Но по умолчанию используем асинхронное выполнение
-CELERY_TASK_ALWAYS_EAGER = os.getenv('CELERY_TASK_ALWAYS_EAGER', 'False') == 'True'
+    # Для продакшн среды используем Redis
+    REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+    REDIS_PORT = os.getenv('REDIS_PORT', '6379')
+    REDIS_DB = os.getenv('REDIS_DB', '0')
+    REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
+    
+    if REDIS_PASSWORD:
+        CELERY_BROKER_URL = f'redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}'
+        CELERY_RESULT_BACKEND = f'redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}'
+    else:
+        CELERY_BROKER_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}'
+        CELERY_RESULT_BACKEND = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}'
+    
+    CELERY_TASK_ALWAYS_EAGER = False  # В продакшне используем асинхронное выполнение
 
 # Общие настройки Celery
 CELERY_ACCEPT_CONTENT = ['json']
@@ -494,41 +487,3 @@ LOGGING = {
 
 # Create logs directory if it doesn't exist
 os.makedirs(os.path.join(BASE_DIR, 'logs'), exist_ok=True)
-
-# Channels configuration for WebSocket support
-ASGI_APPLICATION = 'lottery_core.asgi.application'
-
-# Профессиональная конфигурация Channels для WebSocket с полной поддержкой Redis
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            # Полноценная Redis конфигурация с поддержкой пароля, SSL и отказоустойчивости
-            "hosts": [
-                {
-                    'host': REDIS_HOST,
-                    'port': int(REDIS_PORT),
-                    'password': REDIS_PASSWORD if REDIS_PASSWORD else None,
-                    'db': 1,  # Отдельная БД для channels (чтобы не мешать кэшу)
-                    'connection_kwargs': {
-                        'socket_connect_timeout': 30,
-                        'socket_timeout': 30,
-                        'retry_on_timeout': True,
-                        'health_check_interval': 30,
-                        'max_connections': 50,  # Пул соединений
-                    }
-                }
-            ] if REDIS_PASSWORD else [(REDIS_HOST, int(REDIS_PORT))],
-            "capacity": 2000,  # Максимальное количество сообщений в очереди
-            "expiry": 60,      # Время жизни сообщений в секундах
-            "symmetric_encryption_keys": [SECRET_KEY],  # Шифрование WebSocket сообщений
-            "prefix": "euro_lottery_ws",  # Префикс для Redis ключей
-            "group_expiry": 86400,  # Время жизни групп WebSocket (24 часа)
-            "channel_capacity": {
-                "http.request": 200,
-                "http.response!*": 10,
-                "websocket.send!*": 20,
-            },
-        },
-    },
-}
