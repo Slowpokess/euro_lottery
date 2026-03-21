@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'lottery',
     'payments',
     'games',  # New: Game Engine
+    'wallet',  # New: Unified Wallet
 ]
 
 MIDDLEWARE = [

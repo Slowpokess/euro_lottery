@@ -27,6 +27,7 @@ urlpatterns = [
     path('api/lottery/', include('lottery.urls')),
     path('api/payments/', include('payments.urls')),
     path('api/games/', include('games.urls')),  # New: Game Engine API
+    path('api/wallet/', include('wallet.urls')),  # New: Unified Wallet API
 
     # Swagger/ReDoc documentation
     re_path(r'^swagger(?P<format>\.json|\.yaml)$', schema_view.without_ui(cache_timeout=0), name='schema-json'),
