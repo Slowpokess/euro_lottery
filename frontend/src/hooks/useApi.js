@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { logoutUser } from '../store/slices/authSlice';
 import { showNetworkStatusNotification } from '../store/slices/networkSlice';
 import cacheService from '../services/cacheService';
+import logger from '../services/logger';
 
 /**
  * Хук для работы с API запросами
@@ -177,7 +178,7 @@ const useApi = () => {
                 return cachedData;
               }
             } catch (cacheError) {
-              console.error('Error retrieving from cache:', cacheError);
+              logger.error('useApi', 'Error retrieving from cache', cacheError);
             }
           }
           
@@ -219,7 +220,7 @@ const useApi = () => {
         
         // Если указано количество повторов и ошибка не связана с авторизацией
         if (retryCount > 0 && (!err.response || err.response.status !== 401)) {
-          console.log(`Retrying API call (${retryCount} attempts left)...`);
+          logger.warn('useApi', `Retrying API call (${retryCount} attempts left)`);
           
           return execute(apiCall, {
             onSuccess,

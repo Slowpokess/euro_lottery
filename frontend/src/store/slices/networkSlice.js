@@ -18,7 +18,7 @@ const initialState = {
 // Асинхронные actions
 export const syncOfflineOperations = createAsyncThunk(
   'network/syncOfflineOperations',
-  async (_, { dispatch, rejectWithValue }) => {
+  async (_, { rejectWithValue }) => {
     try {
       // Здесь будет вызван метод синхронизации из networkService
       // Импортируем динамически, чтобы избежать циклических зависимостей

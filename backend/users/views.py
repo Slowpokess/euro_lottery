@@ -1,4 +1,5 @@
 from rest_framework import generics, status, permissions
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -9,17 +10,18 @@ from django.contrib.auth import get_user_model
 from django.utils.crypto import get_random_string
 from django.core.mail import send_mail
 from django.conf import settings
-from django.utils import timezone
 import uuid
 import datetime
 
 from .models import UserDocument, UserActivity, ReferralCode, Referral
+from .security import clear_login_failures, get_client_ip, get_login_lockout_message, record_failed_login
 from .serializers import (
     UserRegistrationSerializer, UserLoginSerializer, UserProfileSerializer,
     ChangePasswordSerializer, UserDocumentSerializer, UserActivitySerializer,
     ReferralCodeSerializer, ReferralSerializer, ResponsibleGamingLimitsSerializer,
-    SelfExclusionSerializer, PasswordResetRequestSerializer, PasswordResetConfirmSerializer
+    SelfExclusionSerializer
 )
+from api.throttling import AuthRateThrottle
 
 User = get_user_model()
 
@@ -28,6 +30,7 @@ class UserRegistrationView(generics.CreateAPIView):
     """Представление для регистрации новых пользователей"""
     permission_classes = (permissions.AllowAny,)
     serializer_class = UserRegistrationSerializer
+    throttle_classes = [AuthRateThrottle]
     
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -73,36 +76,36 @@ class UserRegistrationView(generics.CreateAPIView):
         }, status=status.HTTP_201_CREATED)
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class UserLoginView(generics.GenericAPIView):
     """Представление для авторизации пользователей"""
     permission_classes = (permissions.AllowAny,)
     serializer_class = UserLoginSerializer
+    throttle_classes = [AuthRateThrottle]
     
     def post(self, request, *args, **kwargs):
-        # Логирование для отладки
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.info(f"Login attempt - Content-Type: {request.content_type}")
-        logger.info(f"Login attempt - Raw data: {request.body}")
-        logger.info(f"Login attempt - Parsed data: {request.data}")
-        
+        email = (request.data.get('email') or '').strip().lower()
+        ip_address = self.get_client_ip(request)
+        lockout_message = get_login_lockout_message(email, ip_address)
+        if lockout_message:
+            return Response({'error': lockout_message}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+
         serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except Exception:
+            record_failed_login(email, ip_address)
+            raise
         user = serializer.validated_data['user']
+        clear_login_failures(email, ip_address)
         
         # Регистрация активности пользователя
         UserActivity.objects.create(
             user=user,
             activity_type='login',
-            ip_address=self.get_client_ip(request),
+            ip_address=ip_address,
             user_agent=request.META.get('HTTP_USER_AGENT', ''),
             details={}
         )
@@ -117,17 +120,14 @@ class UserLoginView(generics.GenericAPIView):
         })
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class UserLogoutView(APIView):
     """Представление для выхода пользователя"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
     
     def post(self, request):
         try:
@@ -158,12 +158,7 @@ class UserLogoutView(APIView):
             return Response({"error": "Could not log out properly"}, status=status.HTTP_400_BAD_REQUEST)
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class UserProfileView(generics.RetrieveAPIView):
@@ -214,6 +209,8 @@ class ChangePasswordView(generics.GenericAPIView):
     """Представление для изменения пароля"""
     permission_classes = (permissions.IsAuthenticated,)
     serializer_class = ChangePasswordSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
     
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -238,17 +235,13 @@ class ChangePasswordView(generics.GenericAPIView):
         return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class VerifyEmailView(APIView):
     """Представление для верификации email"""
     permission_classes = (permissions.AllowAny,)
+    throttle_classes = [AuthRateThrottle]
     
     def get(self, request, token):
         try:
@@ -271,17 +264,14 @@ class VerifyEmailView(APIView):
             return Response({"error": "Invalid token."}, status=status.HTTP_400_BAD_REQUEST)
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class ResendVerificationView(APIView):
-    """Представление для повторной отправки письма верификации (для авторизованных пользователей)"""
+    """Представление для повторной отправки письма верификации"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
     
     def post(self, request):
         user = request.user
@@ -307,65 +297,12 @@ class ResendVerificationView(APIView):
         return Response({"message": "Verification email has been sent."}, status=status.HTTP_200_OK)
 
 
-class PublicResendVerificationView(APIView):
-    """Публичное представление для повторной отправки письма верификации по email"""
-    permission_classes = (permissions.AllowAny,)
-    
-    def post(self, request):
-        email = request.data.get('email', '').strip().lower()
-        
-        if not email:
-            return Response({"error": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
-        
-        try:
-            user = User.objects.get(email=email)
-            
-            if user.is_verified:
-                return Response({"message": "Email already verified."}, status=status.HTTP_200_OK)
-            
-            # Создание нового токена верификации
-            verification_token = str(uuid.uuid4())
-            user.verification_token = verification_token
-            user.save()
-            
-            verification_url = f"{request.scheme}://{request.get_host()}/api/users/verify-email/{verification_token}/"
-            
-            send_mail(
-                'Verify your Euro Lottery account',
-                f'Please click the link to verify your account: {verification_url}',
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
-            
-            # Регистрация активности пользователя
-            UserActivity.objects.create(
-                user=user,
-                activity_type='verification_resend',
-                ip_address=self.get_client_ip(request),
-                user_agent=request.META.get('HTTP_USER_AGENT', ''),
-                details={'email': email}
-            )
-            
-            return Response({"message": "Verification email has been sent."}, status=status.HTTP_200_OK)
-            
-        except User.DoesNotExist:
-            # Не раскрываем существование пользователя из соображений безопасности
-            return Response({"message": "If an account with this email exists, a verification email has been sent."}, status=status.HTTP_200_OK)
-    
-    def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
-
-
 class UploadDocumentView(generics.CreateAPIView):
     """Представление для загрузки документов (KYC)"""
     permission_classes = (permissions.IsAuthenticated,)
     serializer_class = UserDocumentSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'user'
     
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -386,12 +323,7 @@ class UploadDocumentView(generics.CreateAPIView):
         )
     
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
 
 
 class KYCStatusView(generics.RetrieveAPIView):
@@ -435,6 +367,8 @@ class ResponsibleGamingLimitsView(generics.GenericAPIView):
     """Представление для управления лимитами ответственной игры"""
     permission_classes = (permissions.IsAuthenticated,)
     serializer_class = ResponsibleGamingLimitsSerializer
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'user'
     
     def get(self, request):
         user = request.user
@@ -559,6 +493,8 @@ class SecureTokenRefreshView(TokenRefreshView):
     """
     Расширенное представление для обновления токенов с улучшенной безопасностью и логированием
     """
+    throttle_classes = [AuthRateThrottle]
+
     def post(self, request, *args, **kwargs):
         serializer = TokenRefreshSerializer(data=request.data)
         
@@ -596,12 +532,7 @@ class SecureTokenRefreshView(TokenRefreshView):
         return Response(data, status=status.HTTP_200_OK)
     
     def _get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+        return get_client_ip(request)
     
     def _get_user_from_token(self, token):
         """Безопасно извлекает пользователя из refresh токена"""
@@ -614,180 +545,3 @@ class SecureTokenRefreshView(TokenRefreshView):
         except Exception:
             pass
         return None
-
-
-class HealthCheckView(APIView):
-    """
-    Health check endpoint for Docker containers
-    """
-    permission_classes = (permissions.AllowAny,)
-    
-    def get(self, request):
-        from django.db import connection
-        from django.core.cache import cache
-        import datetime
-        
-        try:
-            # Check database connection
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                cursor.fetchone()
-            
-            # Check cache (Redis) if not in DEBUG mode
-            if not settings.DEBUG:
-                cache_key = f"health_check_{datetime.datetime.now().timestamp()}"
-                cache.set(cache_key, "ok", 10)
-                if cache.get(cache_key) != "ok":
-                    raise Exception("Cache not working")
-            
-            return Response({
-                "status": "healthy",
-                "timestamp": datetime.datetime.now().isoformat(),
-                "service": "euro-lottery-backend",
-                "version": "1.0.0"
-            }, status=status.HTTP_200_OK)
-            
-        except Exception as e:
-            return Response({
-                "status": "unhealthy",
-                "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
-                "service": "euro-lottery-backend"
-            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-
-
-class PasswordResetRequestView(APIView):
-    """Представление для запроса сброса пароля"""
-    permission_classes = (permissions.AllowAny,)
-    serializer_class = PasswordResetRequestSerializer
-    
-    def post(self, request):
-        serializer = PasswordResetRequestSerializer(data=request.data)
-        
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
-        email = serializer.validated_data['email'].strip().lower()
-        
-        try:
-            user = User.objects.get(email=email)
-            
-            # Создание токена сброса пароля
-            reset_token = str(uuid.uuid4())
-            user.password_reset_token = reset_token
-            user.password_reset_token_created = timezone.now()
-            user.save()
-            
-            # Отправка email с инструкциями по сбросу
-            reset_url = f"{request.scheme}://{request.get_host()}/reset-password/{reset_token}/"
-            
-            send_mail(
-                'Password Reset - Euro Lottery',
-                f'Please click the link to reset your password: {reset_url}\n\nIf you did not request this, please ignore this email.',
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
-            )
-            
-            # Регистрация активности пользователя
-            UserActivity.objects.create(
-                user=user,
-                activity_type='password_reset_request',
-                ip_address=self.get_client_ip(request),
-                user_agent=request.META.get('HTTP_USER_AGENT', ''),
-                details={'email': email}
-            )
-            
-        except User.DoesNotExist:
-            # Не раскрываем существование пользователя из соображений безопасности
-            pass
-        
-        # Всегда возвращаем успешный ответ для предотвращения перебора email
-        return Response({
-            "message": "If an account with this email exists, a password reset email has been sent."
-        }, status=status.HTTP_200_OK)
-    
-    def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
-
-
-class PasswordResetConfirmView(APIView):
-    """Представление для подтверждения сброса пароля"""
-    permission_classes = (permissions.AllowAny,)
-    
-    def get(self, request, token):
-        """Проверка валидности токена сброса пароля"""
-        try:
-            # Проверяем, что токен не старше 24 часов
-            cutoff_time = timezone.now() - datetime.timedelta(hours=24)
-            
-            user = User.objects.get(
-                password_reset_token=token,
-                password_reset_token_created__gte=cutoff_time
-            )
-            
-            return Response({
-                "message": "Token is valid",
-                "email": user.email
-            }, status=status.HTTP_200_OK)
-            
-        except User.DoesNotExist:
-            return Response({
-                "error": "Invalid or expired password reset token"
-            }, status=status.HTTP_400_BAD_REQUEST)
-    
-    def post(self, request, token):
-        """Установка нового пароля"""
-        serializer = PasswordResetConfirmSerializer(data=request.data)
-        
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
-        try:
-            # Проверяем, что токен не старше 24 часов
-            cutoff_time = timezone.now() - datetime.timedelta(hours=24)
-            
-            user = User.objects.get(
-                password_reset_token=token,
-                password_reset_token_created__gte=cutoff_time
-            )
-            
-            # Устанавливаем новый пароль
-            new_password = serializer.validated_data['new_password']
-            user.set_password(new_password)
-            
-            # Очищаем токен сброса
-            user.password_reset_token = None
-            user.password_reset_token_created = None
-            user.save()
-            
-            # Регистрация активности пользователя
-            UserActivity.objects.create(
-                user=user,
-                activity_type='password_reset_confirm',
-                ip_address=self.get_client_ip(request),
-                user_agent=request.META.get('HTTP_USER_AGENT', ''),
-                details={}
-            )
-            
-            return Response({
-                "message": "Password has been successfully reset"
-            }, status=status.HTTP_200_OK)
-            
-        except User.DoesNotExist:
-            return Response({
-                "error": "Invalid or expired password reset token"
-            }, status=status.HTTP_400_BAD_REQUEST)
-    
-    def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0]
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip

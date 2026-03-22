@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Card, Row, Col, Badge } from 'react-bootstrap';
 import { useTheme } from '../../context/ThemeContext';
 import LotteryNumberBall from '../LotteryNumberBall';
-import { FaTrophy, FaCheck, FaTimes, FaTicketAlt } from 'react-icons/fa';
+import { FaTrophy, FaTimes, FaTicketAlt } from 'react-icons/fa';
 import './LotteryTicketVisualizer.css';
 
 /**

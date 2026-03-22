@@ -1,41 +1,24 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
-import logger from '../../services/logger';
-import apiService from '../../services/api';
 
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
 // Async thunks
 export const loginUser = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
     try {
-      logger.info('Auth', 'Making login request', { url: `${API_URL}/users/login/`, email: credentials.email });
-      
-      const response = await apiService.auth.login(credentials);
-      
-      logger.info('Auth', 'Login successful', { user: response.data.user?.email });
+      const response = await axios.post(`${API_URL}/users/login/`, credentials);
       
       // Store tokens in localStorage
       localStorage.setItem('accessToken', response.data.access);
       localStorage.setItem('refreshToken', response.data.refresh);
-      
-      // Store user email for verification purposes
-      if (response.data.user && response.data.user.email) {
-        localStorage.setItem('userEmail', response.data.user.email);
-      }
       
       // Set default authorization header for future requests
       axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.access}`;
       
       return response.data;
     } catch (error) {
-      logger.error('Auth', 'Login failed', { 
-        error: error.message,
-        status: error.response?.status,
-        data: error.response?.data 
-      });
-      
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
       } else {
@@ -49,16 +32,11 @@ export const registerUser = createAsyncThunk(
   'auth/register',
   async (userData, { rejectWithValue }) => {
     try {
-      const response = await apiService.auth.register(userData);
+      const response = await axios.post(`${API_URL}/users/register/`, userData);
       
       // Store tokens in localStorage
       localStorage.setItem('accessToken', response.data.access);
       localStorage.setItem('refreshToken', response.data.refresh);
-      
-      // Store user email for verification purposes
-      if (userData.email) {
-        localStorage.setItem('userEmail', userData.email);
-      }
       
       // Set default authorization header for future requests
       axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.access}`;
@@ -81,7 +59,7 @@ export const logoutUser = createAsyncThunk(
       const refreshToken = localStorage.getItem('refreshToken');
       
       if (refreshToken) {
-        await apiService.auth.logout(refreshToken);
+        await axios.post(`${API_URL}/users/logout/`, { refresh: refreshToken });
       }
       
       // Clear localStorage and axios headers regardless of API response
@@ -115,7 +93,9 @@ export const refreshToken = createAsyncThunk(
         return rejectWithValue({ message: 'No refresh token available' });
       }
       
-      const response = await apiService.auth.refreshToken(refreshToken);
+      const response = await axios.post(`${API_URL}/users/token/refresh/`, {
+        refresh: refreshToken
+      });
       
       // Update access token in localStorage
       localStorage.setItem('accessToken', response.data.access);
@@ -145,7 +125,7 @@ export const refreshToken = createAsyncThunk(
       
       return response.data;
     } catch (error) {
-      logger.error('Auth', 'Token refresh failed', error);
+      console.error('Token refresh failed:', error);
       
       // If refresh token is invalid or expired, log the user out completely
       localStorage.removeItem('accessToken');
@@ -171,7 +151,7 @@ export const verifyEmail = createAsyncThunk(
   'auth/verifyEmail',
   async (token, { rejectWithValue }) => {
     try {
-      const response = await apiService.auth.verifyEmail(token);
+      const response = await axios.get(`${API_URL}/users/verify-email/${token}/`);
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) {
@@ -183,21 +163,12 @@ export const verifyEmail = createAsyncThunk(
   }
 );
 
-// Safely get from localStorage, return null if not available (e.g., in tests)
-const getFromLocalStorage = (key) => {
-  try {
-    return typeof window !== 'undefined' && window.localStorage ? localStorage.getItem(key) : null;
-  } catch (error) {
-    return null;
-  }
-};
-
 // Initial state
 const initialState = {
   user: null,
   isAuthenticated: false,
-  accessToken: getFromLocalStorage('accessToken'),
-  refreshToken: getFromLocalStorage('refreshToken'),
+  accessToken: localStorage.getItem('accessToken'),
+  refreshToken: localStorage.getItem('refreshToken'),
   status: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed'
   tokenRefreshStatus: 'idle', // Status specific to token refresh operations
   lastTokenRefresh: null, // Timestamp of last successful token refresh

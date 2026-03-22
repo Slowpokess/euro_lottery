@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { Card, Badge } from 'react-bootstrap';
+import { Badge } from 'react-bootstrap';
 import { useTheme } from '../context/ThemeContext';
 import activitySimulator from '../services/activitySimulator';
 import logger from '../services/logger';
@@ -14,7 +14,6 @@ const ActivityFeed = ({
   maxItems = 8, 
   showHeader = true, 
   compact = false, 
-  autoScroll = true,
   className = ''
 }) => {
   const theme = useTheme();
@@ -91,6 +90,10 @@ const ActivityFeed = ({
     backgroundColor: theme?.colors?.card || '#FFFFFF',
     borderRadius: theme?.borderRadius?.lg || '12px',
     border: `1px solid ${theme?.colors?.border || '#E5E7EB'}`
+  };
+
+  const handleItemActivate = (activity) => {
+    logger.info('ActivityFeed', 'Клик по активности', activity);
   };
 
   return (
@@ -180,9 +183,15 @@ const ActivityFeed = ({
                 ...activityItemStyle,
                 animationDelay: `${index * 0.1}s`
               }}
-              onClick={() => {
-                logger.info('ActivityFeed', 'Клик по активности', activity);
+              onClick={() => handleItemActivate(activity)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  handleItemActivate(activity);
+                }
               }}
+              role="button"
+              tabIndex={0}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                 <div style={{
@@ -253,7 +262,6 @@ ActivityFeed.propTypes = {
   maxItems: PropTypes.number,
   showHeader: PropTypes.bool,
   compact: PropTypes.bool,
-  autoScroll: PropTypes.bool,
   className: PropTypes.string
 };
 

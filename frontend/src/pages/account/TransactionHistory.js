@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Container, Row, Col, Card, Button, Table, Badge, Form, InputGroup, Tabs, Tab, Alert, Spinner, Dropdown, Modal } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { FaSearch, FaFilter, FaDownload, FaInfoCircle, FaFileExport, FaPrint, FaExclamationTriangle, FaFileInvoice } from 'react-icons/fa';
+import { FaSearch, FaFilter, FaInfoCircle, FaFileExport, FaPrint, FaExclamationTriangle, FaFileInvoice } from 'react-icons/fa';
 import Chart from 'chart.js/auto';
-import { format, parseISO, subDays, subMonths, isAfter, isBefore, isWithinInterval } from 'date-fns';
+import { format, parseISO, subDays, subMonths, isWithinInterval } from 'date-fns';
 
 // Mock transaction data
 const generateMockTransactions = (count = 50) => {
@@ -73,7 +73,7 @@ const generateMockTransactions = (count = 50) => {
         lottery: type === 'purchase' || type === 'winning' ? lottery : null,
         tickets: type === 'purchase' ? Math.floor(Math.random() * 10) + 1 : null,
         matchCategory: type === 'winning' ? `Match ${Math.floor(Math.random() * 5) + 1}+${Math.floor(Math.random() * 2) + 1}` : null,
-        fee: Math.random() > 0.7 ? Math.floor(Math.random() * 5) + 1 : 0
+        fee: Math.random() > 0.7 ? Math.floor(Math.random() * 5) + 1 : 0,
       }
     });
   }
@@ -95,7 +95,7 @@ const TransactionHistory = () => {
     types: [],
     statuses: [],
     minAmount: '',
-    maxAmount: ''
+    maxAmount: '',
   });
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -110,8 +110,6 @@ const TransactionHistory = () => {
   });
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [showTransactionModal, setShowTransactionModal] = useState(false);
-  const [exportFormat, setExportFormat] = useState('pdf');
-
   // Chart references
   const incomeChartRef = useRef(null);
   const expensesChartRef = useRef(null);
@@ -146,14 +144,14 @@ const TransactionHistory = () => {
     if (transactions.length > 0) {
       applyFilters();
     }
-  }, [filters, searchTerm, transactions]);
+  }, [filters, searchTerm, transactions, applyFilters]);
   
   // Update charts when filtered data or active tab changes
   useEffect(() => {
     if (activeTab === 'analytics' && filteredTransactions.length > 0) {
       renderCharts();
     }
-  }, [filteredTransactions, activeTab]);
+  }, [filteredTransactions, activeTab, renderCharts]);
   
   // Clean up charts when component unmounts
   useEffect(() => {
@@ -233,7 +231,7 @@ const TransactionHistory = () => {
   };
   
   // Apply filters to transactions
-  const applyFilters = () => {
+  const applyFilters = useCallback(() => {
     let filtered = [...transactions];
     
     // Apply search
@@ -317,7 +315,7 @@ const TransactionHistory = () => {
       currentPage: 1,
       totalPages: Math.ceil(filtered.length / prev.itemsPerPage)
     }));
-  };
+  }, [filters, searchTerm, transactions]);
   
   // Handle filter changes
   const handleFilterChange = (name, value) => {
@@ -384,7 +382,7 @@ const TransactionHistory = () => {
       types: [],
       statuses: [],
       minAmount: '',
-      maxAmount: ''
+      maxAmount: '',
     });
     setSearchTerm('');
   };
@@ -411,7 +409,7 @@ const TransactionHistory = () => {
   };
   
   // Format transaction amount with sign
-  const formatAmount = (amount, type) => {
+  const formatAmount = (amount) => {
     if (amount >= 0) {
       return `+€${Math.abs(amount).toFixed(2)}`;
     } else {
@@ -447,13 +445,12 @@ const TransactionHistory = () => {
   
   // Handle export
   const handleExport = (format) => {
-    setExportFormat(format);
     alert(`Exporting transactions in ${format.toUpperCase()} format...`);
     // In a real app, this would trigger the download
   };
   
   // Render charts
-  const renderCharts = () => {
+  const renderCharts = useCallback(() => {
     // Destroy previous chart instances
     if (incomeChartInstance.current) {
       incomeChartInstance.current.destroy();
@@ -734,7 +731,7 @@ const TransactionHistory = () => {
         }
       });
     }
-  };
+  }, [chartData, filteredTransactions]);
   
   if (loading) {
     return (

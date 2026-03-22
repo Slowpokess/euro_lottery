@@ -28,7 +28,7 @@ const cacheTTLs = {
   'users/profile': 30 * 60 * 1000, // 30 минут для профиля пользователя
   'users/notifications': 5 * 60 * 1000, // 5 минут для уведомлений
   'lottery/draws/upcoming': 5 * 60 * 1000, // 5 минут для предстоящих розыгрышей
-  'payments/transactions': 15 * 60 * 1000 // 15 минут для транзакций
+  'payments/transactions': 15 * 60 * 1000, // 15 минут для транзакций
 };
 
 // Инициализация IndexedDB

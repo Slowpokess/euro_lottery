@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
 // Async thunks
 export const fetchUserNotifications = createAsyncThunk(
@@ -137,7 +137,7 @@ const notificationSlice = createSlice({
       })
       
       // Mark notification as read cases
-      .addCase(markNotificationAsRead.pending, (state) => {
+      .addCase(markNotificationAsRead.pending, () => {
         // No state changes needed, handled optimistically
       })
       .addCase(markNotificationAsRead.fulfilled, (state, action) => {
@@ -156,7 +156,7 @@ const notificationSlice = createSlice({
       })
       
       // Mark all notifications as read cases
-      .addCase(markAllNotificationsAsRead.pending, (state) => {
+      .addCase(markAllNotificationsAsRead.pending, () => {
         // No state changes needed, handled optimistically
       })
       .addCase(markAllNotificationsAsRead.fulfilled, (state) => {
@@ -196,7 +196,7 @@ const notificationSlice = createSlice({
       .addCase(fetchNotificationSettings.rejected, (state, action) => {
         state.settingsLoading = false;
         state.error = action.payload || { message: 'Failed to fetch notification settings' };
-      });
+      })
   }
 });
 

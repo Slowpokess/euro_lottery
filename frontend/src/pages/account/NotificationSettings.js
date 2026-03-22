@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Container, Card, Form, Button, Row, Col, Alert, Spinner } from 'react-bootstrap';
 import { useDispatch, useSelector } from 'react-redux';
-import { FaBell, FaEnvelope, FaMobile, FaMoneyBillWave, FaTicketAlt, FaTrophy, FaBullhorn } from 'react-icons/fa';
+import { FaBell, FaBullhorn, FaEnvelope, FaMobile, FaMoneyBillWave, FaTicketAlt, FaTrophy } from 'react-icons/fa';
 import { fetchNotificationSettings, updateNotificationSettings } from '../../store/slices/notificationSlice';
 import { useTheme } from '../../context/ThemeContext';
 import PremiumButton from '../../components/PremiumButton';

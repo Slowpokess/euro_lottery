@@ -71,13 +71,15 @@ export const ThemeProvider = ({ children }) => {
       document.body.classList.remove('dark-theme');
     }
     
-    // Load Poppins and Montserrat fonts (только один раз)
-    if (!document.querySelector('link[href*="fonts.googleapis.com"]')) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap';
-      document.head.appendChild(link);
-    }
+    // Load Poppins and Montserrat fonts
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap';
+    document.head.appendChild(link);
+    
+    return () => {
+      document.head.removeChild(link);
+    };
   }, [theme, themeName]);
 
   return (

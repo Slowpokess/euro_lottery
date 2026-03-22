@@ -4,22 +4,21 @@ import { refreshToken } from '../store/slices/authSlice';
 import cacheService from './cacheService';
 import networkService from './networkService';
 import { setNetworkStatus, updateOfflineOperationsCount } from '../store/slices/networkSlice';
-import { handleApiError } from './errorHandler';
 
 // Инициализация сетевого сервиса
 networkService.init();
 
 // Базовые настройки API
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 const DEFAULT_TIMEOUT = 15000; // 15 секунд таймаут по умолчанию
 
 // Основной API инстанс
 const api = axios.create({
   baseURL: API_URL,
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
   },
-  timeout: DEFAULT_TIMEOUT
+  timeout: DEFAULT_TIMEOUT,
 });
 
 // Перехватчик запросов для добавления аутентификации
@@ -237,12 +236,7 @@ api.interceptors.response.use(
       }
     }
     
-    // Use our enhanced error handler
-    return handleApiError(error, {
-      source: 'axios_interceptor',
-      endpoint: error.config?.url,
-      method: error.config?.method
-    });
+    return Promise.reject(error);
   }
 );
 
@@ -293,7 +287,7 @@ const apiService = {
       ...createCacheOptions(10 * 60 * 1000, options.forceRefresh) // 10 минут кэш
     }),
     
-    updateProfile: (userData) => api.patch('/users/profile/update/', userData),
+    updateProfile: (userData) => api.patch('/users/profile/', userData),
     
     // Уведомления с коротким кэшированием
     getNotifications: (params, options = {}) => api.get('/users/notifications/', {
@@ -317,10 +311,10 @@ const apiService = {
     verifyPhone: (code) => api.post('/users/verify-phone/', { code }),
     
     // Файлы и документы
-    uploadDocument: (documentData) => api.post('/users/kyc/upload-document/', documentData, {
+    uploadDocument: (documentData) => api.post('/users/documents/', documentData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
-      }
+        'Content-Type': 'multipart/form-data',
+      },
     }),
     
     getDocuments: (options = {}) => api.get('/users/documents/', {
@@ -376,7 +370,7 @@ const apiService = {
     }),
     
     // Билеты с умеренным кэшированием, т.к. могут быть обновления по выигрышам
-    getUserTickets: (params, options = {}) => api.get('/lottery/tickets/', {
+    getUserTickets: (params, options = {}) => api.get('/lottery/tickets/user/', {
       params,
       ...createCacheOptions(5 * 60 * 1000, options.forceRefresh) // 5 минут кэш
     }),
@@ -446,14 +440,14 @@ const apiService = {
     cancelWithdrawal: (id) => api.post(`/payments/withdrawals/${id}/cancel/`),
     
     // Методы оплаты
-    getPaymentMethods: (options = {}) => api.get('/payments/payment-methods/', {
+    getPaymentMethods: (options = {}) => api.get('/payments/methods/', {
       ...createCacheOptions(20 * 60 * 1000, options.forceRefresh) // 20 минут кэш
     }),
     
-    addPaymentMethod: (methodData) => api.post('/payments/payment-methods/add/', methodData),
-    updatePaymentMethod: (id, methodData) => api.patch(`/payments/payment-methods/${id}/`, methodData),
-    deletePaymentMethod: (id) => api.delete(`/payments/payment-methods/${id}/delete/`),
-    setDefaultPaymentMethod: (id) => api.post(`/payments/payment-methods/${id}/set-default/`),
+    addPaymentMethod: (methodData) => api.post('/payments/methods/', methodData),
+    updatePaymentMethod: (id, methodData) => api.patch(`/payments/methods/${id}/`, methodData),
+    deletePaymentMethod: (id) => api.delete(`/payments/methods/${id}/`),
+    setDefaultPaymentMethod: (id) => api.post(`/payments/methods/${id}/set-default/`),
     
     // Проверка статуса платежа
     checkPaymentStatus: (paymentId) => api.get(`/payments/status/${paymentId}/`, {

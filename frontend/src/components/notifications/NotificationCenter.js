@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Offcanvas, Badge, Nav, Button, Spinner } from 'react-bootstrap';
@@ -39,7 +39,9 @@ const NotificationCenter = () => {
   };
   
   // Handle closing notification center
-  const handleClose = () => setShow(false);
+  const handleClose = useCallback(() => {
+    setShow(false);
+  }, []);
   
   // Mark notification as read
   const handleMarkAsRead = useCallback((notificationId) => {
@@ -352,7 +354,7 @@ const NotificationCenter = () => {
               >
                 <FaBell />
               </div>
-              <p>You don't have any notifications yet.</p>
+              <p>You don&apos;t have any notifications yet.</p>
             </div>
           )}
           

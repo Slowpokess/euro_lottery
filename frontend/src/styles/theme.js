@@ -36,7 +36,7 @@ const themes = {
       jackpot: '#FFBD00',            // Gold for jackpot amounts
       ticketNumber: '#4A3AFF',       // Primary color for ticket numbers
       ticketNumberBg: '#EBEDFB',     // Very light purple background for numbers
-      buttonHover: '#382DC0'         // Darker primary for button hover
+      buttonHover: '#382DC0',        // Darker primary for button hover
     },
     
     // Typography
@@ -171,7 +171,7 @@ const themes = {
       jackpot: '#FFCF40',             // Brighter gold for jackpot amounts
       ticketNumber: '#6D61FF',        // Brighter primary for ticket numbers
       ticketNumberBg: '#252F47',      // Dark blue background for numbers
-      buttonHover: '#8A7FFF'          // Brighter primary for button hover
+      buttonHover: '#8A7FFF',         // Brighter primary for button hover
     },
     
     // Typography - mostly the same as light theme

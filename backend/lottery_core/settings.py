@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     # Third-party apps
+    'channels',
     'rest_framework',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',  # For JWT token blacklisting
@@ -39,6 +40,7 @@ INSTALLED_APPS = [
 
     # Local apps
     'users',
+    'support',
     'lottery',
     'payments',
     'games',  # New: Game Engine
@@ -84,6 +86,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'lottery_core.wsgi.application'
+ASGI_APPLICATION = 'lottery_core.asgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
@@ -193,6 +196,26 @@ REST_FRAMEWORK = {
         'support_chat': '30/minute',
     }
 }
+
+if DEBUG:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels.layers.InMemoryChannelLayer',
+        }
+    }
+else:
+    REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+    REDIS_PORT = os.getenv('REDIS_PORT', '6379')
+    REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
+    redis_auth = f":{REDIS_PASSWORD}@" if REDIS_PASSWORD else ''
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {
+                'hosts': [f'redis://{redis_auth}{REDIS_HOST}:{REDIS_PORT}/1'],
+            },
+        }
+    }
 
 # CORS settings
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',')

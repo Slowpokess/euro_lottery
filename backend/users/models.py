@@ -12,10 +12,6 @@ class User(AbstractUser):
     is_verified = models.BooleanField(default=False)
     verification_token = models.CharField(max_length=100, blank=True, null=True)
     
-    # Сброс пароля
-    password_reset_token = models.CharField(max_length=100, blank=True, null=True)
-    password_reset_token_created = models.DateTimeField(blank=True, null=True)
-    
     # Двухфакторная аутентификация
     is_2fa_enabled = models.BooleanField(default=False)
     
@@ -172,3 +168,13 @@ class Notification(models.Model):
         self.is_read = False
         self.read_at = None
         self.save()
+
+
+from .rbac_models import (  # noqa: E402
+    AdminProfile,
+    Permission,
+    PermissionChangeLog,
+    RolePermission,
+    SupportAgent,
+    UserRole,
+)

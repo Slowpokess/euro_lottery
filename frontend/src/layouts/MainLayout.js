@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { Container, Navbar, Nav, NavDropdown, Button } from 'react-bootstrap';
@@ -16,20 +16,20 @@ const MainLayout = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user, isAuthenticated } = useSelector(state => state.auth);
-  
-  // Мемоизируем селектор баланса чтобы избежать постоянных перерендеров
-  const balance = useSelector(state => state.user?.profile?.balance || 0);
+  const { balance } = useSelector(state => state.user?.profile || { balance: 0 });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileView, setMobileView] = useState(window.innerWidth < 768);
   const theme = useTheme();
   
-  // Fetch notifications when authenticated
+  // Check authentication and fetch initial notifications
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isAuthenticated && localStorage.getItem('isLoggedIn') !== 'true') {
+      navigate('/login');
+    } else if (isAuthenticated) {
       // Fetch notifications on initial load
       dispatch(fetchUserNotifications());
     }
-  }, [isAuthenticated, dispatch]);
+  }, [isAuthenticated, navigate, dispatch]);
 
   // Handle responsive sidebar
   useEffect(() => {
@@ -131,8 +131,8 @@ const MainLayout = () => {
                   id="user-dropdown"
                   align="end"
                 >
-                  <NavDropdown.Item onClick={() => navigate('/lottery-statistics')}>
-                    <FaUserAlt className="me-2" /> My Statistics
+                  <NavDropdown.Item onClick={() => navigate('/profile')}>
+                    <FaUserAlt className="me-2" /> My Profile
                   </NavDropdown.Item>
                   <NavDropdown.Item onClick={() => navigate('/wallet')}>
                     <FaMoneyBillWave className="me-2" /> My Wallet
@@ -180,14 +180,14 @@ const MainLayout = () => {
             
             <Nav.Link
               className="sidebar-item"
-              onClick={() => navigate('/lotteries')}
+              onClick={() => navigate('/games')}
               style={{ 
                 color: theme?.colors?.text || '#333333',
                 padding: mobileView ? '10px 15px' : '12px 20px'
               }}
             >
               <FaTicketAlt className="sidebar-icon" />
-              {!collapsed && !mobileView && <span className="sidebar-text">Lotteries</span>}
+              {!collapsed && !mobileView && <span className="sidebar-text">Games</span>}
             </Nav.Link>
             
             <Nav.Link
@@ -228,7 +228,7 @@ const MainLayout = () => {
             
             <Nav.Link
               className="sidebar-item"
-              onClick={() => navigate('/transaction-history')}
+              onClick={() => navigate('/transactions')}
               style={{ 
                 color: theme?.colors?.text || '#333333',
                 padding: mobileView ? '10px 15px' : '12px 20px'
@@ -240,26 +240,26 @@ const MainLayout = () => {
             
             <Nav.Link
               className="sidebar-item"
-              onClick={() => navigate('/lottery-statistics')}
+              onClick={() => navigate('/profile')}
               style={{ 
                 color: theme?.colors?.text || '#333333',
                 padding: mobileView ? '10px 15px' : '12px 20px'
               }}
             >
               <FaUserAlt className="sidebar-icon" />
-              {!collapsed && !mobileView && <span className="sidebar-text">Statistics</span>}
+              {!collapsed && !mobileView && <span className="sidebar-text">Profile</span>}
             </Nav.Link>
             
             <Nav.Link
               className="sidebar-item"
-              onClick={() => navigate('/notifications')}
+              onClick={() => navigate('/referrals')}
               style={{ 
                 color: theme?.colors?.text || '#333333',
                 padding: mobileView ? '10px 15px' : '12px 20px'
               }}
             >
               <FaUsers className="sidebar-icon" />
-              {!collapsed && !mobileView && <span className="sidebar-text">Settings</span>}
+              {!collapsed && !mobileView && <span className="sidebar-text">Referrals</span>}
             </Nav.Link>
             
             {!mobileView && (

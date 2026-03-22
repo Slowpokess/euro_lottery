@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
 // Async thunks
 export const fetchTransactions = createAsyncThunk(
@@ -456,7 +456,7 @@ const walletSlice = createSlice({
       .addCase(cancelWithdrawal.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload || { message: 'Failed to cancel withdrawal' };
-      });
+      })
   }
 });
 

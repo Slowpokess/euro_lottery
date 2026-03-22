@@ -16,11 +16,6 @@ urlpatterns = [
     # Верификация
     path('verify-email/<str:token>/', views.VerifyEmailView.as_view(), name='verify-email'),
     path('resend-verification/', views.ResendVerificationView.as_view(), name='resend-verification'),
-    path('public-resend-verification/', views.PublicResendVerificationView.as_view(), name='public-resend-verification'),
-    
-    # Сброс пароля
-    path('password-reset-request/', views.PasswordResetRequestView.as_view(), name='password-reset-request'),
-    path('password-reset-confirm/<str:token>/', views.PasswordResetConfirmView.as_view(), name='password-reset-confirm'),
     
     # KYC
     path('kyc/upload-document/', views.UploadDocumentView.as_view(), name='upload-document'),
@@ -36,7 +31,4 @@ urlpatterns = [
     
     # История активности
     path('activity/', views.UserActivityView.as_view(), name='user-activity'),
-    
-    # Health check for Docker
-    path('health/', views.HealthCheckView.as_view(), name='health-check'),
 ]

@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Container, Row, Col, Card, Button, Table, Badge, Alert, Spinner, Form, Dropdown, ProgressBar } from 'react-bootstrap';
+import { Container, Row, Col, Card, Button, Table, Badge, Alert, Spinner, Form, ProgressBar } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import { FaChartLine, FaExchangeAlt, FaList, FaFileDownload, FaCreditCard, FaHistory, FaRegCreditCard, FaArrowUp, FaArrowDown, FaWallet, FaEuroSign, FaRegCalendarAlt, FaFilter, FaTicketAlt, FaTrophy } from 'react-icons/fa';
+import { FaChartLine, FaExchangeAlt, FaList, FaFileDownload, FaCreditCard, FaHistory, FaRegCreditCard, FaArrowUp, FaArrowDown, FaWallet, FaEuroSign, FaRegCalendarAlt, FaTicketAlt, FaTrophy } from 'react-icons/fa';
 import Chart from 'chart.js/auto';
 import { format, parseISO, subDays, subMonths } from 'date-fns';
 
@@ -11,7 +10,7 @@ const Wallet = () => {
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState([]);
-  const [walletLimits, setWalletLimits] = useState({
+  const [walletLimits] = useState({
     deposit: { daily: 1000, weekly: 5000, monthly: 10000 },
     withdrawal: { daily: 5000, weekly: 20000, monthly: 50000 }
   });
@@ -81,42 +80,42 @@ const Wallet = () => {
           method = ['credit_card', 'bank_transfer', 'paypal'][Math.floor(Math.random() * 3)];
           description = `Withdrawal to ${method.replace('_', ' ')}`;
           break;
-        case 'purchase': {
+        case 'purchase':
           amount = -1 * (Math.floor(Math.random() * 15) + 5);
-          const tickets = Math.floor(Math.random() * 10) + 1;
-          const lotteries = ['EuroMillions', 'EuroJackpot', 'PowerBall'];
-          const lottery = lotteries[Math.floor(Math.random() * lotteries.length)];
+          {
+            const tickets = Math.floor(Math.random() * 10) + 1;
+            const lotteries = ['EuroMillions', 'EuroJackpot', 'PowerBall'];
+            const lottery = lotteries[Math.floor(Math.random() * lotteries.length)];
           description = `Purchase of ${tickets} ${lottery} tickets`;
-          break;
-        }
-        case 'winning': {
-          // More small winnings, fewer large ones
-          const winSize = Math.random();
-          if (winSize > 0.98) {
-            amount = Math.floor(Math.random() * 10000) + 1000;
-          } else if (winSize > 0.9) {
-            amount = Math.floor(Math.random() * 500) + 100;
-          } else if (winSize > 0.7) {
-            amount = Math.floor(Math.random() * 90) + 10;
-          } else {
-            amount = Math.floor(Math.random() * 9) + 2;
           }
-          
-          const lotteryGame = ['EuroMillions', 'EuroJackpot', 'PowerBall'][Math.floor(Math.random() * 3)];
-          const category = `Match ${Math.floor(Math.random() * 5) + 1}+${Math.floor(Math.random() * 2) + 1}`;
-          description = `${lotteryGame} winnings (${category})`;
           break;
-        }
-        case 'refund': {
+        case 'winning':
+          // More small winnings, fewer large ones
+          {
+            const winSize = Math.random();
+            if (winSize > 0.98) {
+              amount = Math.floor(Math.random() * 10000) + 1000;
+            } else if (winSize > 0.9) {
+              amount = Math.floor(Math.random() * 500) + 100;
+            } else if (winSize > 0.7) {
+              amount = Math.floor(Math.random() * 90) + 10;
+            } else {
+              amount = Math.floor(Math.random() * 9) + 2;
+            }
+
+            const lotteryGame = ['EuroMillions', 'EuroJackpot', 'PowerBall'][Math.floor(Math.random() * 3)];
+            const category = `Match ${Math.floor(Math.random() * 5) + 1}+${Math.floor(Math.random() * 2) + 1}`;
+            description = `${lotteryGame} winnings (${category})`;
+          }
+          break;
+        case 'refund':
           amount = Math.floor(Math.random() * 15) + 5;
           description = 'Refund for cancelled tickets';
           break;
-        }
-        case 'fee': {
+        case 'fee':
           amount = -1 * (Math.floor(Math.random() * 5) + 1);
           description = 'Processing fee';
           break;
-        }
         default:
           amount = Math.floor(Math.random() * 100) - 50;
           description = 'Transaction';
@@ -235,19 +234,8 @@ const Wallet = () => {
   };
   
   // Format date
-  const formatDate = (dateString) => {
-    const options = { 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    };
-    return new Date(dateString).toLocaleDateString(undefined, options);
-  };
-  
   // Format transaction amount with sign
-  const formatAmount = (amount, type) => {
+  const formatAmount = (amount) => {
     if (amount >= 0) {
       return `+€${Math.abs(amount).toFixed(2)}`;
     } else {
@@ -881,7 +869,7 @@ const Wallet = () => {
         </Col>
       </Row>
       
-      <style jsx>{`
+      <style>{`
         .wallet-card {
           box-shadow: 0 4px 6px rgba(0,0,0,0.1);
           border-radius: 10px;

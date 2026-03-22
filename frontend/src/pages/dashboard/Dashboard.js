@@ -7,14 +7,12 @@ import { FaCalendarAlt, FaTicketAlt, FaTrophy, FaWallet } from 'react-icons/fa';
 import { fetchUpcomingDraws, fetchLotteryGames } from '../../store/slices/lotterySlice';
 import { fetchUserTickets } from '../../store/slices/ticketSlice';
 import { useTheme } from '../../context/ThemeContext';
-import logger from '../../services/logger';
 
 // Components
 import DrawCountdown from '../../components/DrawCountdown';
 import LotteryCard from '../../components/LotteryCard';
 import GradientHeading from '../../components/GradientHeading';
 import PremiumButton from '../../components/PremiumButton';
-import ActivityFeed from '../../components/ActivityFeed';
 
 const StatCard = ({ title, value, icon, trend, colorScheme = 'primary', onClick }) => {
   const theme = useTheme();
@@ -159,141 +157,36 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const { upcomingDraws, games, status: lotteryStatus } = useSelector(state => state.lottery);
-  // Get ticket data with proper type safety
-  const { userTickets, status: ticketStatus } = useSelector(state => {
-    const ticketState = state.ticket || { userTickets: [], status: 'idle' };
-    return {
-      ...ticketState,
-      userTickets: Array.isArray(ticketState.userTickets) ? ticketState.userTickets : []
-    };
-  });
+  const { userTickets, status: ticketStatus } = useSelector(state => state.ticket) || { userTickets: [], status: 'idle' };
   const { profile } = useSelector(state => state.user);
   
   useEffect(() => {
-    // Загружаем данные с реального API
+    // Fetch upcoming draws
     dispatch(fetchUpcomingDraws());
+    
+    // Fetch lottery games
     dispatch(fetchLotteryGames());
+    
+    // Fetch user tickets
     dispatch(fetchUserTickets());
   }, [dispatch]);
   
   // Get next draw
   const nextDraw = upcomingDraws && upcomingDraws.length > 0 ? upcomingDraws[0] : null;
   
-  // ПОЛНОЦЕННАЯ ВАЛИДАЦИЯ И ОБРАБОТКА ПОЛЬЗОВАТЕЛЬСКИХ БИЛЕТОВ
-  const validateAndProcessTickets = () => {
-    // Детальная диагностика типа данных
-    logger.dashboardInfo('userTickets type check', {
-      type: typeof userTickets,
-      isArray: Array.isArray(userTickets),
-      value: userTickets,
-      constructor: userTickets?.constructor?.name
-    });
-
-    // Если данные не валидны - логируем проблему и пытаемся восстановить
-    if (!userTickets) {
-      logger.dashboardWarn('userTickets is null/undefined, initializing empty array');
-      return [];
-    }
-
-    if (!Array.isArray(userTickets)) {
-      logger.dashboardError('userTickets is not an array!', {
-        received: userTickets,
-        ticketStatus,
-        receivedType: typeof userTickets,
-        hasResults: userTickets?.results,
-        hasData: userTickets?.data
-      });
-      
-      // Попытка извлечь массив из неправильной структуры
-      if (userTickets?.results && Array.isArray(userTickets.results)) {
-        logger.dashboardInfo('Found array in results field, recovering...');
-        return userTickets.results;
-      }
-      
-      if (userTickets?.data && Array.isArray(userTickets.data)) {
-        logger.dashboardInfo('Found array in data field, recovering...');
-        return userTickets.data;
-      }
-      
-      // Принудительное преобразование в массив
-      logger.dashboardInfo('Converting to array using Object.values...');
-      try {
-        const convertedArray = Object.values(userTickets).filter(item => 
-          item && typeof item === 'object' && item.id
-        );
-        if (convertedArray.length > 0) {
-          logger.dashboardInfo('Successfully converted to array', convertedArray);
-          return convertedArray;
-        }
-      } catch (conversionError) {
-        logger.dashboardError('Conversion failed', conversionError);
-      }
-      
-      // Последняя попытка - возвращаем пустой массив
-      logger.dashboardWarn('All recovery attempts failed, returning empty array');
-      return [];
-    }
-
-    // Валидация элементов массива
-    const validTickets = userTickets.filter((ticket, index) => {
-      if (!ticket || typeof ticket !== 'object') {
-        logger.dashboardWarn(`Invalid ticket at index ${index}`, ticket);
-        return false;
-      }
-      if (!ticket.id) {
-        logger.dashboardWarn(`Ticket at index ${index} missing ID`, ticket);
-        return false;
-      }
-      return true;
-    });
-
-    if (validTickets.length !== userTickets.length) {
-      logger.dashboardWarn(`Filtered ${userTickets.length - validTickets.length} invalid tickets`);
-    }
-
-    logger.dashboardInfo(`Successfully validated ${validTickets.length} tickets`);
-    return validTickets;
-  };
-
-  // Получаем валидированные билеты
-  const validatedTickets = validateAndProcessTickets();
-  const ticketsCount = validatedTickets.length;
+  // Get current user tickets count
+  const ticketsCount = userTickets ? userTickets.length : 0;
   
-  // ПОЛНОЦЕННЫЙ РАСЧЕТ ВЫИГРЫШНОЙ СУММЫ с детальной обработкой
+  // Calculate won amount from tickets
   const calculateWonAmount = () => {
-    logger.dashboardInfo('Calculating won amount for tickets', validatedTickets);
+    if (!userTickets) return 0;
     
-    const totalWon = validatedTickets.reduce((total, ticket, index) => {
-      try {
-        // Детальная проверка каждого билета
-        if (!ticket.result_status) {
-          logger.dashboardInfo(`Ticket ${index + 1} (ID: ${ticket.id}) has no result_status`);
-          return total;
-        }
-
-        if (ticket.result_status === 'winning') {
-          const winningAmount = parseFloat(ticket.winning_amount || 0);
-          logger.dashboardInfo(`Winning ticket found! ID: ${ticket.id}, Amount: ${winningAmount}`);
-          
-          if (isNaN(winningAmount)) {
-            logger.dashboardError(`Invalid winning_amount for ticket ${ticket.id}`, { winning_amount: ticket.winning_amount });
-            return total;
-          }
-          
-          return total + winningAmount;
-        } else {
-          logger.dashboardInfo(`Ticket ${ticket.id} status: ${ticket.result_status}`);
-        }
-        
-        return total;
-      } catch (error) {
-        logger.dashboardError(`Error processing ticket ${index}`, { error, ticket });
-        return total;
+    return userTickets.reduce((total, ticket) => {
+      if (ticket.result_status === 'winning') {
+        return total + parseFloat(ticket.winning_amount);
       }
+      return total;
     }, 0);
-
-    logger.dashboardInfo(`Total won amount calculated: ${totalWon}`);
-    return totalWon;
   };
   
   const wonAmount = calculateWonAmount();
@@ -624,18 +517,9 @@ const Dashboard = () => {
         </Col>
       </Row>
       
-      {/* Activity Feed and Recent Results Section */}
+      {/* Recent Results Section */}
       <Row>
-        <Col lg={4} className="mb-4">
-          <ActivityFeed 
-            maxItems={6}
-            compact={true}
-            showHeader={true}
-            className="fade-in"
-          />
-        </Col>
-        
-        <Col lg={8}>
+        <Col>
           <div 
             style={{
               display: 'flex',

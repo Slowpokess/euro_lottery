@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Container, Row, Col, Button, Alert } from 'react-bootstrap';
 import { useSelector } from 'react-redux';
 import { useTheme } from '../../context/ThemeContext';
@@ -6,7 +6,47 @@ import LotteryCard from '../../components/LotteryCard';
 import useApi from '../../hooks/useApi';
 import apiService from '../../services/api';
 import { LoadingPlaceholder, useLoading } from '../../components/LoadingOverlay';
-import { FaSync, FaWifi } from 'react-icons/fa';
+import { FaExclamationTriangle, FaSync } from 'react-icons/fa';
+import logger from '../../services/logger';
+
+const mockLotteries = [
+  {
+    id: 1,
+    name: 'EuroMillions',
+    description: 'Play Europe\'s biggest lottery game with huge jackpots! Match 5 numbers plus 2 Lucky Stars to win the top prize.',
+    currentJackpot: '€130,000,000',
+    nextDrawDate: '2025-04-26T20:00:00',
+    ticketPrice: 2.50,
+    status: 'active'
+  },
+  {
+    id: 2,
+    name: 'EuroJackpot',
+    description: 'Win life-changing prizes every Tuesday and Friday! Match 5 numbers plus 2 Euro Numbers to win the jackpot.',
+    currentJackpot: '€90,000,000',
+    nextDrawDate: '2025-04-25T20:00:00',
+    ticketPrice: 2.00,
+    status: 'active'
+  },
+  {
+    id: 3,
+    name: 'PowerBall',
+    description: 'The American classic with record-breaking jackpots! Match 5 numbers plus the PowerBall to win millions.',
+    currentJackpot: '€50,000,000',
+    nextDrawDate: '2025-04-27T22:00:00',
+    ticketPrice: 3.00,
+    status: 'active'
+  },
+  {
+    id: 4,
+    name: 'MegaMillions',
+    description: 'One of America\'s biggest lottery games with enormous jackpots. Match 5 numbers plus the Mega Ball to win big!',
+    currentJackpot: '€70,000,000',
+    nextDrawDate: '2025-04-28T22:00:00',
+    ticketPrice: 3.00,
+    status: 'active'
+  }
+];
 
 const LotteryList = () => {
   const theme = useTheme();
@@ -21,48 +61,8 @@ const LotteryList = () => {
   // ID для индикатора загрузки
   const loadingId = 'lotteries-loading';
   
-  // Mock lottery data - for development only
-  const mockLotteries = [
-    {
-      id: 1,
-      name: 'EuroMillions',
-      description: 'Play Europe\'s biggest lottery game with huge jackpots! Match 5 numbers plus 2 Lucky Stars to win the top prize.',
-      currentJackpot: '€130,000,000',
-      nextDrawDate: '2025-04-26T20:00:00',
-      ticketPrice: 2.50,
-      status: 'active'
-    },
-    {
-      id: 2,
-      name: 'EuroJackpot',
-      description: 'Win life-changing prizes every Tuesday and Friday! Match 5 numbers plus 2 Euro Numbers to win the jackpot.',
-      currentJackpot: '€90,000,000',
-      nextDrawDate: '2025-04-25T20:00:00',
-      ticketPrice: 2.00,
-      status: 'active'
-    },
-    {
-      id: 3,
-      name: 'PowerBall',
-      description: 'The American classic with record-breaking jackpots! Match 5 numbers plus the PowerBall to win millions.',
-      currentJackpot: '€50,000,000',
-      nextDrawDate: '2025-04-27T22:00:00',
-      ticketPrice: 3.00,
-      status: 'active'
-    },
-    {
-      id: 4,
-      name: 'MegaMillions',
-      description: 'One of America\'s biggest lottery games with enormous jackpots. Match 5 numbers plus the Mega Ball to win big!',
-      currentJackpot: '€70,000,000',
-      nextDrawDate: '2025-04-28T22:00:00',
-      ticketPrice: 3.00,
-      status: 'active'
-    }
-  ];
-
   // Загрузка списка лотерей
-  const fetchLotteries = async (forceRefresh = false) => {
+  const fetchLotteries = useCallback(async (forceRefresh = false) => {
     // Запускаем глобальный индикатор загрузки для UI
     startLoading(loadingId, { 
       text: 'Загрузка лотерей...',
@@ -96,7 +96,7 @@ const LotteryList = () => {
         setDataSource('mock');
       }
     } catch (error) {
-      console.error('Error fetching lotteries:', error);
+      logger.error('LotteryList', 'Error fetching lotteries', error);
       
       // В случае ошибки используем тестовые данные
       setLotteries(mockLotteries);
@@ -105,7 +105,7 @@ const LotteryList = () => {
       // Останавливаем индикатор загрузки
       stopLoading(loadingId);
     }
-  };
+  }, [execute, startLoading, stopLoading]);
 
   // Загрузка данных при монтировании компонента
   useEffect(() => {
@@ -113,7 +113,7 @@ const LotteryList = () => {
     
     // Очистка индикатора загрузки при размонтировании
     return () => stopLoading(loadingId);
-  }, []);
+  }, [fetchLotteries, stopLoading]);
 
   // Обработчик для принудительного обновления данных
   const handleRefresh = () => {
@@ -163,7 +163,7 @@ const LotteryList = () => {
     <Container 
       className="py-4" 
       style={{ 
-        animation: 'fadeIn 0.5s ease-in-out'
+        animation: 'fadeIn 0.5s ease-in-out',
       }}
     >
       <div className="d-flex justify-content-between align-items-center mb-4">
@@ -186,7 +186,7 @@ const LotteryList = () => {
                 alignItems: 'center'
               }}
             >
-              {dataSource === 'cache-offline' && <FaWifi className="me-1" size={10} style={{opacity: 0.5}} />}
+              {dataSource === 'cache-offline' && <FaExclamationTriangle className="me-1" size={10} />}
               {getDataSourceMessage()}
             </span>
           )}

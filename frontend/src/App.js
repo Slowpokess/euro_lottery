@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { Provider } from 'react-redux';
 import { ThemeProvider } from './context/ThemeContext';
 import store from './store';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -20,12 +20,11 @@ import AuthLayout from './layouts/AuthLayout';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
-import ResetPassword from './pages/auth/ResetPassword';
 import VerifyEmail from './pages/auth/VerifyEmail';
-import VerifyEmailInfo from './pages/auth/VerifyEmailInfo';
 
 // Main Pages
 import Dashboard from './pages/dashboard/Dashboard';
+import GameHub from './pages/games/GameHub';
 import LotteryList from './pages/lottery/LotteryList';
 import LotteryDetails from './pages/lottery/LotteryDetails';
 import BuyTickets from './pages/lottery/BuyTickets';
@@ -41,8 +40,8 @@ import NotFound from './pages/NotFound';
 
 // Private Route Component with token validation
 const PrivateRoute = ({ children }) => {
-  // ИСПРАВЛЕНО: Используем useSelector для подписки на изменения Redux
-  const isAuthenticated = useSelector(state => state.auth.isAuthenticated);
+  // Access directly from Redux store for component rendering
+  const isAuthenticated = store.getState().auth.isAuthenticated;
   
   // Also check if tokens exist
   const accessToken = localStorage.getItem('accessToken');
@@ -50,7 +49,6 @@ const PrivateRoute = ({ children }) => {
   
   // Ensure both Redux state and tokens are valid
   const isValidSession = isAuthenticated && accessToken && refreshToken;
-  
   
   // Validate current session
   useEffect(() => {
@@ -87,9 +85,10 @@ function App() {
   }, []);
   
   return (
+    <Provider store={store}>
       <ThemeProvider>
         <LoadingProvider>
-          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <Router>
             {/* Индикаторы загрузки */}
             <GlobalLoadingOverlay />
             <MinimalLoadingIndicator position="top-right" />
@@ -102,9 +101,7 @@ function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/reset-password/:token" element={<ResetPassword />} />
               <Route path="/verify-email/:token" element={<VerifyEmail />} />
-              <Route path="/verify-email-info" element={<VerifyEmailInfo />} />
             </Route>
             
             {/* Main Application Routes */}
@@ -116,6 +113,11 @@ function App() {
               } />
               
               {/* Lottery Routes */}
+              <Route path="/games" element={
+                <PrivateRoute>
+                  <GameHub />
+                </PrivateRoute>
+              } />
               <Route path="/lotteries" element={
                 <PrivateRoute>
                   <LotteryList />
@@ -183,6 +185,7 @@ function App() {
           </Router>
         </LoadingProvider>
       </ThemeProvider>
+    </Provider>
   );
 }
 

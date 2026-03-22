@@ -1,5 +1,5 @@
 # Build stage
-FROM node:18-alpine AS build
+FROM node:16-alpine AS build
 
 # Set working directory
 WORKDIR /app
@@ -12,14 +12,6 @@ RUN npm ci
 
 # Copy app files
 COPY . .
-
-# Accept build arguments
-ARG REACT_APP_API_URL=http://localhost:8000/api
-ARG REACT_APP_ENV=production
-
-# Set environment variables for build
-ENV REACT_APP_API_URL=$REACT_APP_API_URL
-ENV REACT_APP_ENV=$REACT_APP_ENV
 
 # Build the app
 RUN npm run build

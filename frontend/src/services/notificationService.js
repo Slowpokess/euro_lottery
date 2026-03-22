@@ -67,13 +67,12 @@ class NotificationService {
           ? process.env.REACT_APP_API_URL.replace(/^https?:\/\//, '') 
           : window.location.host);
           
-      // Правильный URL с учетом nginx proxy (/api/ws/)
-      const wsUrl = `${protocol}://${host}/api/ws/notifications/?token=${this.token}`;
+      const wsUrl = `${protocol}://${host}/ws/notifications/?token=${this.token}`;
       
       // Connect using socket service
       socketService.connect(wsUrl);
     } catch (error) {
-      logger.websocketError('WebSocket connection error', error);
+      logger.error('notificationService', 'WebSocket connection error', error);
     }
     
     return this;
@@ -88,7 +87,7 @@ class NotificationService {
 
   // Socket event handlers
   handleSocketConnect() {
-    console.log('WebSocket connection established');
+    logger.info('notificationService', 'WebSocket connection established');
     this.connected = true;
     
     // Trigger event
@@ -97,14 +96,14 @@ class NotificationService {
 
   handleSocketDisconnect(data) {
     this.connected = false;
-    console.log(`WebSocket connection closed: ${data?.reason || 'Unknown reason'}`);
+    logger.warn('notificationService', `WebSocket connection closed: ${data?.reason || 'Unknown reason'}`);
     
     // Trigger event
     this.triggerEvent('connection', { connected: false });
   }
 
   handleSocketError(error) {
-    console.error('WebSocket error:', error);
+    logger.error('notificationService', 'WebSocket error', error);
     this.triggerEvent('error', error);
   }
 
@@ -124,14 +123,14 @@ class NotificationService {
         this.triggerEvent('notification', data.notification);
       }
     } catch (error) {
-      console.error('Error handling notification:', error);
+      logger.error('notificationService', 'Error handling notification', error);
     }
   }
 
   // Request browser push notification permission
   async requestNotificationPermission() {
     if (!('Notification' in window)) {
-      console.log('This browser does not support push notifications');
+      logger.warn('notificationService', 'This browser does not support push notifications');
       return false;
     }
     
@@ -191,7 +190,7 @@ class NotificationService {
         browserNotification.close();
       };
     } catch (error) {
-      console.error('Error showing browser notification:', error);
+      logger.error('notificationService', 'Error showing browser notification', error);
     }
   }
 
@@ -216,7 +215,7 @@ class NotificationService {
         try {
           handler(data);
         } catch (error) {
-          console.error(`Error in notification event handler for ${event}:`, error);
+          logger.error('notificationService', `Error in notification event handler for ${event}`, error);
         }
       });
     }

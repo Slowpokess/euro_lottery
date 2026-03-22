@@ -10,7 +10,7 @@ nginx_container_name="euro_lottery_nginx_1" # Имя контейнера Nginx 
 
 # Создадим требуемые директории
 mkdir -p "$data_path/conf/live/$domains"
-mkdir -p "$data_path/www"ч
+mkdir -p "$data_path/www"
 
 # Создаем фиктивные сертификаты, если их еще нет 
 if [ ! -e "$data_path/conf/live/$domains/cert.pem" ]; then

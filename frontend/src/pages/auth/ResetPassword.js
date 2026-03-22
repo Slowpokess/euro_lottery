@@ -4,6 +4,7 @@ import { Form, Button, Alert, Spinner } from 'react-bootstrap';
 import { Formik } from 'formik';
 import * as Yup from 'yup';
 import { FaLock, FaCheckCircle } from 'react-icons/fa';
+import logger from '../../services/logger';
 
 // Validation schema
 const ResetPasswordSchema = Yup.object().shape({
@@ -41,7 +42,7 @@ const ResetPassword = () => {
           setError(data.error || 'Invalid or expired reset token');
         }
       } catch (error) {
-        console.error('Token validation error:', error);
+        logger.error('ResetPassword', 'Token validation error', error);
         setTokenStatus('invalid');
         setError('Network error. Please try again.');
       }
@@ -60,8 +61,6 @@ const ResetPassword = () => {
     setError(null);
     
     try {
-      console.log('Resetting password for token:', token);
-      
       const response = await fetch(`/api/users/password-reset-confirm/${token}/`, {
         method: 'POST',
         headers: {
@@ -77,7 +76,7 @@ const ResetPassword = () => {
       const data = await response.json();
       
       if (response.ok) {
-        console.log('Password reset successful:', data);
+        logger.info('ResetPassword', 'Password reset successful', data);
         setSuccess(true);
         
         // Redirect to login after 3 seconds
@@ -89,14 +88,14 @@ const ResetPassword = () => {
           });
         }, 3000);
       } else {
-        console.error('Password reset failed:', data);
+        logger.error('ResetPassword', 'Password reset failed', data);
         setError(data.new_password ? 
           `Password error: ${Array.isArray(data.new_password) ? data.new_password[0] : data.new_password}` :
           data.error || 'Failed to reset password. Please try again.'
         );
       }
     } catch (error) {
-      console.error('Password reset error:', error);
+      logger.error('ResetPassword', 'Password reset error', error);
       setError('Network error. Please check your connection and try again.');
     } finally {
       setSubmitting(false);

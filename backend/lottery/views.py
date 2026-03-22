@@ -1,4 +1,5 @@
 from rest_framework import generics, status, permissions
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.conf import settings
@@ -19,6 +20,7 @@ from .serializers import (
     SavedNumberCombinationSerializer, LotteryStatisticsSerializer
 )
 from payments.models import Transaction
+from api.throttling import GameActionThrottle
 
 
 class LotteryGameListView(generics.ListAPIView):
@@ -172,6 +174,7 @@ class PurchaseTicketView(generics.CreateAPIView):
     """Представление для покупки билетов"""
     permission_classes = (permissions.IsAuthenticated,)
     serializer_class = PurchaseTicketSerializer
+    throttle_classes = [GameActionThrottle]
     
     @transaction.atomic
     def create(self, request, *args, **kwargs):
@@ -601,6 +604,8 @@ class HotNumbersView(APIView):
 class AdminDrawControlView(APIView):
     """Admin view for manually conducting lottery draws"""
     permission_classes = (permissions.IsAdminUser,)
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'admin'
     
     def post(self, request):
         draw_id = request.data.get('draw_id')

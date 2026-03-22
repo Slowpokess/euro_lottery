@@ -1,6 +1,7 @@
 import store from '../store';
 import { refreshToken, setLoggedIn, logoutUser } from '../store/slices/authSlice';
 import axios from 'axios';
+import logger from './logger';
 
 /**
  * Инициализация состояния аутентификации при запуске приложения
@@ -42,7 +43,7 @@ export const initAuth = async () => {
           axios.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
           
           // Получаем данные пользователя из API
-          const response = await axios.get(`${process.env.REACT_APP_API_URL || '/api'}/users/profile/`);
+          const response = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:8000/api'}/users/profile/`);
           
           // Устанавливаем состояние авторизации
           store.dispatch(setLoggedIn({
@@ -64,7 +65,7 @@ export const initAuth = async () => {
       
       try {
         // Получаем данные пользователя из API
-        const response = await axios.get(`${process.env.REACT_APP_API_URL || '/api'}/users/profile/`);
+        const response = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:8000/api'}/users/profile/`);
         
         // Устанавливаем состояние авторизации
         store.dispatch(setLoggedIn({
@@ -86,16 +87,14 @@ export const initAuth = async () => {
           return true;
         } catch (refreshError) {
           console.error('Failed to refresh token after profile fetch failure:', refreshError);
-          // Don't logout immediately - might be network issue
-          console.warn('Keeping user session despite refresh failure - assuming network issue');
+          await store.dispatch(logoutUser());
           return false;
         }
       }
     }
   } catch (error) {
     console.error('Auth initialization error:', error);
-    // Don't logout on initialization error - might be network issue
-    console.warn('Auth initialization failed but keeping existing session');
+    await store.dispatch(logoutUser());
     return false;
   }
   
@@ -115,11 +114,7 @@ export const checkTokenExpiration = (token) => {
     // Текущее время в секундах (JWT использует секунды, а не миллисекунды)
     const currentTime = Math.floor(Date.now() / 1000);
     
-    // Проверяем наличие поля exp и срок действия токена
-    if (!payload.exp) {
-      return true; // Токен без exp считается недействительным
-    }
-    
+    // Проверяем срок действия токена
     return payload.exp < currentTime;
   } catch (error) {
     console.error('Token validation error:', error);
@@ -151,13 +146,13 @@ export const scheduleTokenRefresh = (accessToken) => {
         store.dispatch(refreshToken());
       }, timeUntilRefresh);
       
-      console.log(`Token refresh scheduled in ${Math.round(timeUntilRefresh / 1000 / 60)} minutes`);
+      logger.info('authInit', `Token refresh scheduled in ${Math.round(timeUntilRefresh / 1000 / 60)} minutes`);
     } else {
       // Если токен уже истек или истекает менее чем через минуту, обновляем его немедленно
       store.dispatch(refreshToken());
     }
   } catch (error) {
-    console.error('Error scheduling token refresh:', error);
+    logger.error('authInit', 'Error scheduling token refresh', error);
   }
 };
 

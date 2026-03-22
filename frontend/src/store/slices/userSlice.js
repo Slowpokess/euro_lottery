@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
 // Async thunks
 export const fetchUserProfile = createAsyncThunk(
@@ -197,10 +197,6 @@ const userSlice = createSlice({
     clearUserMessage: (state) => {
       state.message = null;
     },
-    setUserProfile: (state, action) => {
-      state.profile = action.payload;
-      state.status = 'succeeded';
-    },
     resetUserState: () => initialState
   },
   extraReducers: (builder) => {
@@ -353,5 +349,5 @@ const userSlice = createSlice({
 });
 
 // Export actions and reducer
-export const { clearUserError, clearUserMessage, setUserProfile, resetUserState } = userSlice.actions;
+export const { clearUserError, clearUserMessage, resetUserState } = userSlice.actions;
 export default userSlice.reducer;

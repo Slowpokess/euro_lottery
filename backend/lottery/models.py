@@ -286,7 +286,7 @@ class Draw(models.Model):
         if self.status != 'scheduled':
             raise ValueError(f"Cannot conduct draw with status '{self.status}'")
         
-        # Import RNG and verification utilities inside method to avoid circular imports
+        # Import RNG and verification utilities
         from lottery.utils.rng import get_rng_provider
         from lottery.utils.verification import DrawVerification
         

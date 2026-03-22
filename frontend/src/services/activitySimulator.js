@@ -229,7 +229,7 @@ class ActivitySimulator {
   /**
    * Генерирует данные для конкретного типа активности
    */
-  generateActivityData(type, user) {
+  generateActivityData(type) {
     const lotteries = ['EuroMillions', 'EuroJackpot', 'PowerBall', 'MegaMillions', 'SuperEnalotto'];
     
     switch (type) {
@@ -263,10 +263,12 @@ class ActivitySimulator {
         };
         
       case 'milestone':
-        const milestones = [50, 100, 200, 500, 1000];
-        return {
-          milestone: milestones[Math.floor(Math.random() * milestones.length)]
-        };
+        {
+          const milestones = [50, 100, 200, 500, 1000];
+          return {
+            milestone: milestones[Math.floor(Math.random() * milestones.length)]
+          };
+        }
         
       default:
         return {};

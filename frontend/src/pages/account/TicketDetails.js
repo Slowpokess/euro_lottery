@@ -302,7 +302,7 @@ const TicketDetails = () => {
                     {ticket.drawStatus === 'upcoming' && (
                       <div className="alert alert-info mt-3">
                         <p>The draw for this ticket will take place on: <strong>{formatDate(ticket.drawDate)}</strong></p>
-                        <p className="mb-0">Check back after the draw to see if you've won!</p>
+                        <p className="mb-0">Check back after the draw to see if you&apos;ve won!</p>
                       </div>
                     )}
                   </Card.Body>

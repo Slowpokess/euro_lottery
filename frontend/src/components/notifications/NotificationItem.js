@@ -75,7 +75,7 @@ const NotificationItem = ({
         transition: 'background-color 0.2s ease',
         display: 'flex',
         alignItems: 'flex-start',
-        borderLeft: `3px solid ${getBorderColor()}`
+        borderLeft: `3px solid ${getBorderColor()}`,
       }}
     >
       {/* Left side: Icon */}

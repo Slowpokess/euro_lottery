@@ -3,6 +3,13 @@ import PropTypes from 'prop-types';
 import { useTheme } from '../../context/ThemeContext';
 import './LotteryDrum.css';
 
+const speedMap = {
+  slow: 3000,
+  normal: 1500,
+  fast: 750,
+  instant: 100
+};
+
 /**
  * Компонент для отображения лотерейного барабана с шарами
  */
@@ -19,25 +26,16 @@ const LotteryDrum = ({
   const theme = useTheme();
   const drumRef = useRef(null);
   const [balls, setBalls] = useState([]);
-  const [activeBall, setActiveBall] = useState(null);
   const [drawnBalls, setDrawnBalls] = useState([]);
   const [isDrawing, setIsDrawing] = useState(false);
   const [drummingSound] = useState(() => new Audio('/sounds/drum-rolling.mp3'));
   const [popSound] = useState(() => new Audio('/sounds/ball-pop.mp3'));
   
-  // Определяем скорость анимации в миллисекундах
-  const speedMap = {
-    slow: 3000,
-    normal: 1500,
-    fast: 750,
-    instant: 100
-  };
-  
   // Определяем размеры барабана
   const sizeMap = {
     small: { width: 200, height: 200, ballSize: 20 },
     medium: { width: 320, height: 320, ballSize: 32 },
-    large: { width: 400, height: 400, ballSize: 40 }
+    large: { width: 400, height: 400, ballSize: 40 },
   };
   
   const { width, height, ballSize } = sizeMap[size];
@@ -102,7 +100,6 @@ const LotteryDrum = ({
       
       const animate = (timestamp) => {
         if (!lastTime) lastTime = timestamp;
-        const deltaTime = timestamp - lastTime;
         lastTime = timestamp;
         
         setBalls(currentBalls => {
@@ -163,14 +160,13 @@ const LotteryDrum = ({
       }
       
       const nextNumber = remainingNumbers[index];
-      setActiveBall(nextNumber);
       
       // Воспроизведение звука "вытягивания" шара
       try {
         popSound.currentTime = 0;
-        popSound.play().catch(e => console.log('Failed to play sound:', e));
+        popSound.play().catch(() => {});
       } catch (e) {
-        console.log('Failed to play sound:', e);
+        // Audio playback can fail in browsers without prior user interaction.
       }
       
       // Обновляем состояние шаров
@@ -201,9 +197,9 @@ const LotteryDrum = ({
       try {
         drummingSound.currentTime = 0;
         drummingSound.loop = true;
-        drummingSound.play().catch(e => console.log('Failed to play sound:', e));
+        drummingSound.play().catch(() => {});
       } catch (e) {
-        console.log('Failed to play sound:', e);
+        // Audio playback can fail in browsers without prior user interaction.
       }
       
       // Запускаем процесс розыгрыша с задержкой
@@ -218,7 +214,7 @@ const LotteryDrum = ({
         drummingSound.pause();
         popSound.pause();
       } catch (e) {
-        console.log('Failed to pause sound:', e);
+        // Ignore pause errors during teardown.
       }
     };
   }, [status, isDrawing, selectedNumbers, drawnBalls, drawSpeed, drummingSound, popSound, onDrawComplete]);
@@ -244,7 +240,7 @@ const LotteryDrum = ({
           borderTopColor: theme?.colors?.border || '#e5e5e5',
           borderLeftColor: theme?.colors?.border || '#e5e5e5',
           borderBottomColor: theme?.colors?.borderDark || '#d0d0d0',
-          borderRightColor: theme?.colors?.borderDark || '#d0d0d0'
+          borderRightColor: theme?.colors?.borderDark || '#d0d0d0',
         }}
       >
         {/* Шары внутри барабана */}
@@ -268,7 +264,7 @@ const LotteryDrum = ({
               fontSize: ballSize * 0.4,
               opacity: ball.opacity,
               transition: 'opacity 0.3s',
-              boxShadow: ball.isSelected ? '0 2px 8px rgba(0,0,0,0.2)' : 'none'
+              boxShadow: ball.isSelected ? `0 2px 8px rgba(0,0,0,0.2)` : 'none',
             }}
           >
             {ball.number}
@@ -286,7 +282,7 @@ const LotteryDrum = ({
             bottom: 0,
             borderRadius: width / 2,
             background: 'linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0) 50%, rgba(255,255,255,0) 100%)',
-            pointerEvents: 'none'
+            pointerEvents: 'none',
           }}
         />
       </div>
@@ -300,7 +296,7 @@ const LotteryDrum = ({
           marginTop: 20,
           gap: 10,
           flexWrap: 'wrap',
-          minHeight: ballSize + 10
+          minHeight: ballSize + 10,
         }}
       >
         {drawnBalls.map((number, index) => (
@@ -318,10 +314,10 @@ const LotteryDrum = ({
               justifyContent: 'center',
               fontWeight: 'bold',
               fontSize: ballSize * 0.4,
-              boxShadow: '0 4px 10px rgba(0,0,0,0.2)',
+              boxShadow: `0 4px 10px rgba(0,0,0,0.2)`,
               animation: `popIn 0.5s ${index * 0.1}s forwards`,
               opacity: 0,
-              transform: 'scale(0)'
+              transform: 'scale(0)',
             }}
           >
             {number}
@@ -338,7 +334,7 @@ const LotteryDrum = ({
             marginTop: 15,
             fontSize: '0.9rem',
             color: theme?.colors?.primary,
-            fontWeight: 'bold'
+            fontWeight: 'bold',
           }}
         >
           {isDrawing ? 'Drawing balls...' : 'Preparing drum...'}
@@ -353,7 +349,7 @@ const LotteryDrum = ({
             marginTop: 15,
             fontSize: '1.1rem',
             color: theme?.colors?.success,
-            fontWeight: 'bold'
+            fontWeight: 'bold',
           }}
         >
           Draw Complete!

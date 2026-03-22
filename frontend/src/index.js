@@ -4,12 +4,9 @@ import { Provider } from 'react-redux';
 import App from './App';
 import store from './store';
 import { initAuth } from './services/authInit';
-import consoleInterceptor from './utils/consoleInterceptor';
+import logger from './services/logger';
 import './index.css';
 import './styles/global.css';
-
-// ВРЕМЕННО ОТКЛЮЧЕНО: Активируем профессиональную систему логирования
-// consoleInterceptor.conditionalIntercept();
 
 // Render function that we'll call after auth initialization
 const renderApp = () => {
@@ -25,11 +22,13 @@ const renderApp = () => {
 
 // Initialize authentication first, then render app
 // This ensures our auth state is properly set up before rendering
-initAuth().then((isAuthenticated) => {
-  console.log('Auth initialization complete, authenticated:', isAuthenticated);
-  renderApp();
-}).catch(error => {
-  console.error('Auth initialization error:', error);
-  // Still render app even if auth initialization fails
-  renderApp();
-});
+initAuth()
+  .then((isAuthenticated) => {
+    logger.info('index', 'Auth initialization complete', { isAuthenticated });
+    renderApp();
+  })
+  .catch((error) => {
+    logger.error('index', 'Auth initialization error', error);
+    // Still render app even if auth initialization fails
+    renderApp();
+  });

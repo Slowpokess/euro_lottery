@@ -1,4 +1,5 @@
 from rest_framework import generics, status, permissions
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.conf import settings
@@ -23,7 +24,7 @@ from .serializers import (
     AddCryptoWalletSerializer
 )
 from users.models import UserActivity
-from .integrations.factory import get_payment_processor
+from api.throttling import PaymentRateThrottle
 
 
 class TransactionListView(generics.ListAPIView):
@@ -81,6 +82,7 @@ class PaymentMethodListView(generics.ListAPIView):
 class AddPaymentMethodView(APIView):
     """Представление для добавления метода оплаты"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     def post(self, request):
         method_type = request.data.get('method_type')
@@ -412,6 +414,7 @@ class SetDefaultPaymentMethodView(APIView):
 class InitiateDepositView(APIView):
     """Представление для инициации депозита"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     @transaction.atomic
     def post(self, request):
@@ -467,6 +470,8 @@ class InitiateDepositView(APIView):
         
         try:
             # Используем фабрику для получения нужного процессора платежей
+            from payments.integrations.factory import get_payment_processor
+            
             payment_processor = get_payment_processor(payment_provider.provider_type)
             
             # Метаданные для платежа
@@ -551,6 +556,7 @@ class InitiateDepositView(APIView):
 class ConfirmDepositView(APIView):
     """Представление для подтверждения депозита"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     @transaction.atomic
     def post(self, request):
@@ -576,6 +582,7 @@ class ConfirmDepositView(APIView):
             deposit = DepositTransaction.objects.get(transaction=transaction)
             
             # Используем фабрику для получения нужного процессора платежей
+            from payments.integrations.factory import get_payment_processor
             
             payment_processor = get_payment_processor(deposit.payment_provider.provider_type)
             
@@ -700,6 +707,7 @@ class ConfirmDepositView(APIView):
 class CancelDepositView(APIView):
     """Представление для отмены депозита"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     @transaction.atomic
     def post(self, request):
@@ -724,6 +732,7 @@ class CancelDepositView(APIView):
             deposit = DepositTransaction.objects.get(transaction=transaction)
             
             # Используем фабрику для получения нужного процессора платежей
+            from payments.integrations.factory import get_payment_processor
             
             payment_processor = get_payment_processor(deposit.payment_provider.provider_type)
             
@@ -809,6 +818,7 @@ class CancelDepositView(APIView):
 class RequestWithdrawalView(APIView):
     """Представление для запроса на вывод средств"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     @transaction.atomic
     def post(self, request):
@@ -898,6 +908,7 @@ class WithdrawalStatusView(generics.RetrieveAPIView):
 class CancelWithdrawalView(APIView):
     """Представление для отмены запроса на вывод средств"""
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = [PaymentRateThrottle]
     
     @transaction.atomic
     def post(self, request, pk):
@@ -978,6 +989,7 @@ class WebhookBaseView(APIView):
         """
         try:
             # Используем фабрику для получения процессора платежей
+            from payments.integrations.factory import get_payment_processor
             payment_processor = get_payment_processor(provider_type)
             
             # Получаем заголовки и тело запроса
@@ -1110,6 +1122,8 @@ class WebhookBaseView(APIView):
 
 class StripeWebhookView(WebhookBaseView):
     """Webhook для получения уведомлений от Stripe"""
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'payment'
     
     def post(self, request):
         """Обработка webhook-запроса от Stripe"""
@@ -1118,6 +1132,8 @@ class StripeWebhookView(WebhookBaseView):
 
 class PayPalWebhookView(WebhookBaseView):
     """Webhook для получения уведомлений от PayPal"""
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'payment'
     
     def post(self, request):
         """Обработка webhook-запроса от PayPal"""
@@ -1126,6 +1142,8 @@ class PayPalWebhookView(WebhookBaseView):
 
 class CryptoWebhookView(WebhookBaseView):
     """Webhook для получения уведомлений от криптовалютных платежных систем"""
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'payment'
     
     def post(self, request):
         """Обработка webhook-запроса от CoinPayments"""

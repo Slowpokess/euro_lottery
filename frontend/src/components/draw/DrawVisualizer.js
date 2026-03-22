@@ -24,7 +24,6 @@ const DrawVisualizer = ({
   const [mainDrawnNumbers, setMainDrawnNumbers] = useState([]);
   const [extraDrawnNumbers, setExtraDrawnNumbers] = useState([]);
   const [isPlaying, setIsPlaying] = useState(autoPlay);
-  const [currentStep, setCurrentStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [drawSpeed, setDrawSpeed] = useState('normal');
   const [visualizerState, setVisualizerState] = useState('waiting'); // waiting, main-drawing, extra-drawing, completed
@@ -87,7 +86,6 @@ const DrawVisualizer = ({
     setExtraStatus('idle');
     setMainDrawnNumbers([]);
     setExtraDrawnNumbers([]);
-    setCurrentStep(0);
     setProgress(0);
     setVisualizerState('waiting');
     
@@ -117,7 +115,7 @@ const DrawVisualizer = ({
       setMainDrawnNumbers(winningNumbers.slice(0, config.mainCount));
       setExtraDrawnNumbers(extraNumbers.slice(0, config.extraCount));
     }
-  }, [lotteryType, mode, config]);
+  }, [lotteryType, mode, config, winningNumbers, extraNumbers]);
   
   // Управление процессом розыгрыша
   useEffect(() => {

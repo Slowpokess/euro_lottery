@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Button, Table, Badge, Alert, Form, InputGroup, Spinner } from 'react-bootstrap';
+import { Container, Row, Col, Card, Button, Badge, Alert, Form, InputGroup, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
 
 const MyTickets = () => {
   const [loading, setLoading] = useState(true);
@@ -160,7 +159,7 @@ const MyTickets = () => {
       
       {tickets.length === 0 ? (
         <Alert variant="info">
-          <p>You haven't purchased any tickets yet.</p>
+          <p>You haven&apos;t purchased any tickets yet.</p>
           <Link to="/lotteries">
             <Button variant="primary">Browse Lotteries</Button>
           </Link>

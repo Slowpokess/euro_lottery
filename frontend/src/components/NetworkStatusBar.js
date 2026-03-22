@@ -180,6 +180,9 @@ const NetworkStatusBar = () => {
           }}
           onMouseOver={(e) => e.currentTarget.style.opacity = 1}
           onMouseOut={(e) => e.currentTarget.style.opacity = 0.7}
+          onFocus={(e) => e.currentTarget.style.opacity = 1}
+          onBlur={(e) => e.currentTarget.style.opacity = 0.7}
+          aria-label="Close network status notification"
         >
           &times;
         </button>

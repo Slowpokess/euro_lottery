@@ -4,9 +4,9 @@ import {
   FaTrophy, FaMoneyBillWave, FaTicketAlt, FaDice, 
   FaStar, FaRegStar, FaGem, FaCrown, 
   FaEuroSign, FaDollarSign, FaCoins, FaWallet,
-  FaCalendarAlt, FaClock, FaCheckCircle, FaTimesCircle,
-  FaLeaf
+  FaCalendarAlt, FaClock, FaCheckCircle, FaTimesCircle
 } from 'react-icons/fa';
+import { FaLeaf } from 'react-icons/fa';
 
 import {
   BsFillDiamondFill, BsGrid3X3, BsCashCoin, 

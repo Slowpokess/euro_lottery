@@ -147,20 +147,3 @@ class SelfExclusionSerializer(serializers.Serializer):
         if value <= date.today():
             raise serializers.ValidationError(_("End date must be in the future"))
         return value
-
-
-class PasswordResetRequestSerializer(serializers.Serializer):
-    """Сериализатор для запроса сброса пароля"""
-    email = serializers.EmailField(required=True)
-
-
-class PasswordResetConfirmSerializer(serializers.Serializer):
-    """Сериализатор для подтверждения сброса пароля"""
-    token = serializers.CharField(required=True)
-    new_password = serializers.CharField(required=True, min_length=8, style={'input_type': 'password'})
-    confirm_password = serializers.CharField(required=True, min_length=8, style={'input_type': 'password'})
-    
-    def validate(self, data):
-        if data['new_password'] != data['confirm_password']:
-            raise serializers.ValidationError(_("New passwords don't match"))
-        return data

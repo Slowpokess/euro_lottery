@@ -1,3 +1,5 @@
+version: '3.8'
+
 services:
   db:
     image: postgres:15-alpine
@@ -47,20 +49,13 @@ services:
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
-      # Volume для разработки (раскомментируйте для hot reload)
-      - ./backend:/app
-      - /app/venv  # Исключаем venv из монтирования
+      # Только для разработки раскомментируйте строку ниже:
+      # - ./backend:/app
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/users/health/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
     environment:
       - DEBUG=${DEBUG:-False}
       - SECRET_KEY=${SECRET_KEY}
@@ -222,34 +217,17 @@ services:
       - ./backups:/backups
       - media_files:/media_backup:ro
     environment:
-      - DB_HOST=db
-      - DB_USER=${DB_USER:-postgres}
-      - DB_PASSWORD=${DB_PASSWORD:-postgres}
-      - DB_NAME=${DB_NAME:-eurolottery}
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres}
+      - POSTGRES_DB=${DB_NAME:-eurolottery}
       - PGPASSWORD=${DB_PASSWORD:-postgres}
-      - MAX_BACKUPS=7
     networks:
       - app_network
-    # Установка необходимых пакетов и запуск cron с нашим скриптом
+    # Выполняем скрипт резервного копирования каждый день в 03:00
+    # Можно изменить на другое время или расписание
+    # command: sh -c "while true; do sleep 86400; pg_dump -h db -U ${DB_USER:-postgres} ${DB_NAME:-eurolottery} > /backups/db_backup_`date +\%Y\%m\%d\%H\%M\%S`.sql && tar -czf /backups/media_backup_`date +\%Y\%m\%d\%H\%M\%S`.tar.gz -C /media_backup .; echo 'Backup completed'; done"
     entrypoint: "/bin/sh"
-    command: |
-      -c '
-      # Установка необходимых пакетов
-      apk add --no-cache bash gzip findutils coreutils
-      
-      # Копирование скрипта backup
-      cp /backups/backup-script.sh /usr/local/bin/backup-script.sh
-      chmod +x /usr/local/bin/backup-script.sh
-      
-      # Настройка cron для ежедневного backup в 03:00
-      echo "0 3 * * * /usr/local/bin/backup-script.sh >> /var/log/backup.log 2>&1" | crontab -
-      
-      # Создание log файла
-      touch /var/log/backup.log
-      
-      # Запуск cron демона
-      crond -f -l 2
-      '
+    command: "-c 'mkdir -p /backups && echo \"0 3 * * * pg_dump -h db -U ${DB_USER:-postgres} ${DB_NAME:-eurolottery} > /backups/db_backup_`date +\\%Y\\%m\\%d`.sql && tar -czf /backups/media_backup_`date +\\%Y\\%m\\%d`.tar.gz -C /media_backup .\" | crontab - && crond -f'"
     restart: unless-stopped
 
 networks:

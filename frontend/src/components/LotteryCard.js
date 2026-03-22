@@ -15,9 +15,8 @@ const JackpotAmount = ({ amount, className = '' }) => {
     ? amount 
     : `€${parseFloat(amount).toLocaleString()}`;
   
-  // Split into parts for animation - убираем дублирующий символ €
-  const cleanAmount = formattedAmount.replace(/^€/, '');
-  const [mainPart, decimalPart] = cleanAmount.split(/[.,]/);
+  // Split into parts for animation
+  const [currency, mainPart, decimalPart] = formattedAmount.match(/^(€)(\d+(?:[.,]\d+)?)$/)?.slice(1) || ['€', amount, ''];
   
   return (
     <div 
@@ -32,7 +31,28 @@ const JackpotAmount = ({ amount, className = '' }) => {
         fontFamily: theme?.typography?.fontFamilyAlt
       }}
     >
-      <span className="slide-up delay-2">{formattedAmount}</span>
+      <span
+        style={{
+          display: 'inline-block',
+          fontSize: '70%',
+          marginRight: '2px',
+          opacity: 0.9
+        }}
+      >
+        {currency}
+      </span>
+      <span className="slide-up delay-2">{mainPart}</span>
+      {decimalPart && (
+        <span
+          style={{
+            fontSize: '60%',
+            alignSelf: 'flex-start',
+            opacity: 0.8
+          }}
+        >
+          {decimalPart}
+        </span>
+      )}
     </div>
   );
 };
@@ -91,7 +111,7 @@ const LotteryCard = ({
     } else if (minutes > 0) {
       return `${minutes}m remaining`;
     } else {
-      return 'Closing soon';
+      return "Closing soon";
     }
   };
 

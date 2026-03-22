@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { Alert, Button } from 'react-bootstrap';
+import { Alert } from 'react-bootstrap';
 import { FaEnvelope, FaCheckCircle } from 'react-icons/fa';
 
 const VerifyEmailInfo = () => {
@@ -35,7 +35,7 @@ const VerifyEmailInfo = () => {
       </Alert>
       
       <div className="text-center mt-4">
-        <h6 className="mb-3">What's next?</h6>
+        <h6 className="mb-3">What&apos;s next?</h6>
         <ol className="text-start mb-4" style={{ maxWidth: '400px', margin: '0 auto' }}>
           <li className="mb-2">Check your email inbox for a verification message</li>
           <li className="mb-2">Click the verification link in the email</li>
@@ -47,7 +47,7 @@ const VerifyEmailInfo = () => {
             Go to Login
           </Link>
           <Link to="/verify-email/resend" className="btn btn-outline-secondary">
-            Didn't receive email?
+            Didn&apos;t receive email?
           </Link>
         </div>
       </div>

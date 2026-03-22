@@ -209,7 +209,7 @@ const PremiumButton = ({
       {children}
       
       {/* Ripple effect element */}
-      <style jsx>{`
+      <style>{`
         @keyframes spin {
           to { transform: rotate(360deg); }
         }

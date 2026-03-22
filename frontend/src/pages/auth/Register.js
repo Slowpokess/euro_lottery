@@ -4,7 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Form, Button, Alert, Row, Col } from 'react-bootstrap';
 import { Formik } from 'formik';
 import * as Yup from 'yup';
-import { clearError, registerUser } from '../../store/slices/authSlice';
+import { clearError, setLoggedIn } from '../../store/slices/authSlice';
 
 // Validation schema
 const RegisterSchema = Yup.object().shape({
@@ -56,67 +56,35 @@ const Register = () => {
     };
   }, [dispatch]);
 
-  // Handle form submission - РЕАЛЬНЫЙ API ВЫЗОВ
-  const handleSubmit = async (values, { setSubmitting }) => {
-    setLocalError(null);
+  // Handle form submission
+  const handleSubmit = (values, { setSubmitting }) => {
+    // DEMO MODE: Skip API call and simulate registration
+    // In a real app, we would dispatch registerUser(values) here
     
     try {
-      console.log('Registration attempt with:', { 
-        email: values.email, 
-        username: values.username 
-      });
+      // Simulate successful registration with a demo user
+      dispatch(setLoggedIn({
+        user: {
+          id: 1,
+          name: values.first_name + ' ' + values.last_name,
+          email: values.email,
+          username: values.username,
+          balance: 0
+        },
+        access: 'demo-access-token',
+        refresh: 'demo-refresh-token'
+      }));
       
-      // Используем реальный Redux thunk для регистрации
-      const result = await dispatch(registerUser({
-        email: values.email,
-        username: values.username,
-        password: values.password,
-        first_name: values.first_name,
-        last_name: values.last_name,
-        date_of_birth: values.date_of_birth,
-        phone_number: values.phone_number,
-        referral_code: values.referral_code
-      })).unwrap();
+      // Set localStorage for persistent state
+      window.isLoggedIn = true;
+      localStorage.setItem('isLoggedIn', 'true');
       
-      console.log('Registration successful:', result);
-      
-      // Показываем сообщение о необходимости верификации email
-      if (result.message) {
-        setLocalError(null);
-        // Перенаправляем на страницу с информацией о верификации
-        navigate('/verify-email-info', { 
-          state: { 
-            email: values.email,
-            message: result.message 
-          }
-        });
-      } else {
-        // Если верификация не требуется, переходим на дашборд
+      // Navigate to dashboard after a short delay
+      setTimeout(() => {
         navigate('/');
-      }
-      
+      }, 500);
     } catch (error) {
-      // Обрабатываем ошибку регистрации
-      console.error('Registration error details:', error);
-      console.error('Error type:', typeof error);
-      console.error('Error keys:', Object.keys(error || {}));
-      
-      // Формируем понятное сообщение об ошибке
-      let errorMessage = 'Registration failed. Please try again.';
-      
-      if (error.email) {
-        errorMessage = `Email error: ${Array.isArray(error.email) ? error.email[0] : error.email}`;
-      } else if (error.username) {
-        errorMessage = `Username error: ${Array.isArray(error.username) ? error.username[0] : error.username}`;
-      } else if (error.password) {
-        errorMessage = `Password error: ${Array.isArray(error.password) ? error.password[0] : error.password}`;
-      } else if (error.message) {
-        errorMessage = error.message;
-      } else if (error.detail) {
-        errorMessage = error.detail;
-      }
-      
-      setLocalError(errorMessage);
+      setLocalError('Registration failed. Please try again.');
     } finally {
       setSubmitting(false);
     }

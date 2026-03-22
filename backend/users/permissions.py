@@ -1,12 +1,10 @@
-"""
-Permission checking utilities for RBAC
-"""
-from typing import List, Optional
-from django.contrib.auth.models import AnonymousUser
-from django.core.cache import cache
-from django.conf import settings
+"""Permission checking utilities for RBAC."""
+from typing import List
 
-from .models import UserRole, Permission, AdminProfile, SupportAgent
+from django.core.cache import cache
+from rest_framework.permissions import BasePermission
+
+from .rbac_models import AdminProfile, Permission, SupportAgent, UserRole
 
 
 class PermissionChecker:
@@ -28,6 +26,17 @@ class PermissionChecker:
         """
         if not user or not user.is_authenticated:
             return None
+
+        if getattr(user, 'is_superuser', False):
+            role, _ = UserRole.objects.get_or_create(
+                role_type='super_admin',
+                defaults={
+                    'name': 'Super Admin',
+                    'description': 'System super administrator',
+                    'is_system_role': True,
+                },
+            )
+            return role
 
         # Check cache first
         cache_key = f'user_role:{user.id}'
@@ -148,6 +157,18 @@ class PermissionChecker:
             f'user_role:{user.id}',
             f'user_perm:{user.id}:*',
         ])
+
+
+class IsSuperAdmin(BasePermission):
+    """DRF permission for Super Admin-only endpoints."""
+
+    message = "This action requires Super Admin privileges."
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return False
+        return bool(getattr(user, 'is_superuser', False) or PermissionChecker.is_super_admin(user))
 
 
 def has_permission(resource: str, action: str):

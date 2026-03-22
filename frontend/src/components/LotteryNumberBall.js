@@ -165,45 +165,36 @@ const LotteryNumberBall = ({
     ...getAnimation()
   };
 
-  // Pulsating effect
-  const getPulseStyle = () => {
-    if (!pulse) return {};
-    
-    return {
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: '-4px',
-        left: '-4px',
-        right: '-4px',
-        bottom: '-4px',
-        borderRadius: '50%',
-        border: `2px solid ${matched ? statusStyle.bg : typeStyle.bg}`,
-        animation: 'pulsate 1.5s ease-out infinite'
-      }
-    };
-  };
-
   const handleClick = () => {
     if (onClick && !matched) {
       onClick(number);
     }
   };
 
+  const handleKeyDown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleClick();
+    }
+  };
+
   return (
     <>
-      <div 
+      <div
         className={`lottery-number-ball ${matched ? 'matched' : ''} ${className} ${pulse ? 'pulse' : ''}`} 
         style={ballStyle} 
         onClick={handleClick}
+        onKeyDown={onClick ? handleKeyDown : undefined}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
       >
         {number}
       </div>
       
       {/* Add CSS for animations */}
-      <style jsx>{`
+      <style>{`
         @keyframes pulsate {
           0% {
             transform: scale(1);

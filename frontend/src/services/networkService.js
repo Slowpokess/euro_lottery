@@ -4,6 +4,7 @@
 import cacheService from './cacheService';
 import { showNetworkStatusNotification } from '../store/slices/networkSlice';
 import store from '../store';
+import logger from './logger';
 
 class NetworkService {
   constructor() {
@@ -63,7 +64,7 @@ class NetworkService {
    * Обработчик события online
    */
   handleOnline() {
-    console.log('Browser reports online status');
+    logger.info('networkService', 'Browser reports online status');
     
     // Проверяем реальное соединение перед уведомлением
     this.checkRealConnectivity().then(isReallyOnline => {
@@ -80,7 +81,7 @@ class NetworkService {
    * Обработчик события offline
    */
   handleOffline() {
-    console.log('Browser reports offline status');
+    logger.warn('networkService', 'Browser reports offline status');
     this.broadcastStatus(false);
     
     // Очищаем таймер переподключения
@@ -103,7 +104,7 @@ class NetworkService {
         try {
           callback(status);
         } catch (error) {
-          console.error('Error in network status listener:', error);
+          logger.error('networkService', 'Error in network status listener', error);
         }
       });
       
@@ -128,7 +129,7 @@ class NetworkService {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       
-      const response = await fetch('/api/users/health/', {
+      const response = await fetch('/api/health-check', {
         method: 'HEAD',
         cache: 'no-cache',
         signal: controller.signal
@@ -169,7 +170,7 @@ class NetworkService {
         return;
       }
       
-      console.log(`Syncing ${pendingOperations.length} offline operations`);
+      logger.info('networkService', `Syncing ${pendingOperations.length} offline operations`);
       
       // Получаем API сервис динамически, чтобы избежать циклических зависимостей
       const apiService = (await import('./api')).default;
@@ -199,7 +200,7 @@ class NetworkService {
             }
           }
         } catch (error) {
-          console.error(`Error syncing operation ${operation.id}:`, error);
+          logger.error('networkService', `Error syncing operation ${operation.id}`, error);
           
           // Помечаем операцию как проваленную, если она не временная проблема соединения
           if (!navigator.onLine || error.message.includes('network')) {
@@ -235,7 +236,6 @@ class NetworkService {
     
     // Определяем, какой метод API вызвать
     let apiMethod = null;
-    const endpointParts = endpoint.split('/');
     
     // Пример определения правильного API метода на основе эндпоинта и HTTP метода
     // Необходимо расширить эту логику для всех поддерживаемых эндпоинтов

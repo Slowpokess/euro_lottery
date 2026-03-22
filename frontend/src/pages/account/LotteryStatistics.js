@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Container, Row, Col, Card, Button, Table, Badge, Form, Nav, Spinner, ProgressBar } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { FaTrophy, FaTicketAlt, FaChartBar, FaCalendarAlt, FaRegStar, FaStar } from 'react-icons/fa';
 import Chart from 'chart.js/auto';
-import { format, parseISO, differenceInDays } from 'date-fns';
+import { format } from 'date-fns';
 
 // Mock data generator for lottery play history
 const generateLotteryHistory = () => {
@@ -255,7 +255,7 @@ const LotteryStatistics = () => {
     if (!loading && activeTab === 'charts') {
       renderCharts();
     }
-  }, [filteredTickets, activeTab, loading]);
+  }, [filteredTickets, activeTab, loading, renderCharts]);
   
   // Clean up charts when component unmounts
   useEffect(() => {
@@ -307,7 +307,7 @@ const LotteryStatistics = () => {
   };
   
   // Get favorite numbers from filtered tickets
-  const getFavoriteNumbers = () => {
+  const getFavoriteNumbers = useCallback(() => {
     const numbers = {};
     
     filteredTickets.forEach(ticket => {
@@ -323,10 +323,10 @@ const LotteryStatistics = () => {
       .map(([number, count]) => ({ number: parseInt(number), count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
-  };
+  }, [filteredTickets]);
   
   // Get winning stats by category
-  const getWinningStats = () => {
+  const getWinningStats = useCallback(() => {
     const matches = {};
     
     filteredTickets.filter(ticket => ticket.isWinning).forEach(ticket => {
@@ -358,10 +358,10 @@ const LotteryStatistics = () => {
         
         return extraB - extraA;
       });
-  };
+  }, [filteredTickets]);
   
   // Get tickets by lottery
-  const getTicketsByLottery = () => {
+  const getTicketsByLottery = useCallback(() => {
     const lotteries = {};
     
     filteredTickets.forEach(ticket => {
@@ -396,10 +396,10 @@ const LotteryStatistics = () => {
         color: data.color
       }))
       .sort((a, b) => b.count - a.count);
-  };
+  }, [filteredTickets]);
   
   // Get monthly activity
-  const getMonthlyActivity = () => {
+  const getMonthlyActivity = useCallback(() => {
     const months = {};
     
     filteredTickets.forEach(ticket => {
@@ -432,10 +432,10 @@ const LotteryStatistics = () => {
         ...data
       }))
       .sort((a, b) => a.date - b.date);
-  };
+  }, [filteredTickets]);
   
   // Render charts
-  const renderCharts = () => {
+  const renderCharts = useCallback(() => {
     // Destroy previous charts
     if (winningsChartInstance.current) {
       winningsChartInstance.current.destroy();
@@ -754,14 +754,14 @@ const LotteryStatistics = () => {
         }
       }
     });
-  };
+  }, [getFavoriteNumbers, getMonthlyActivity, getTicketsByLottery, getWinningStats]);
   
   // Format date
   const formatDate = (dateString) => {
     const options = { 
       year: 'numeric', 
       month: 'long', 
-      day: 'numeric'
+      day: 'numeric',
     };
     return new Date(dateString).toLocaleDateString(undefined, options);
   };

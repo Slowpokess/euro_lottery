@@ -48,7 +48,7 @@ const DrawDetails = () => {
               { tier: 10, match: 'Match 3', winners: 183563, amount: '€12' },
               { tier: 11, match: 'Match 1 + 2 Stars', winners: 472021, amount: '€10' },
               { tier: 12, match: 'Match 2 + 1 Star', winners: 1372952, amount: '€8' },
-              { tier: 13, match: 'Match 2', winners: 2739776, amount: '€4' }
+              { tier: 13, match: 'Match 2', winners: 2739776, amount: '€4' },
             ]
           });
         } else if (id === '200') {
@@ -77,7 +77,7 @@ const DrawDetails = () => {
               { tier: 9, match: 'Match 3 + 1 Star', winners: 60254, amount: '€16' },
               { tier: 10, match: 'Match 3', winners: 107387, amount: '€14' },
               { tier: 11, match: 'Match 1 + 2 Stars', winners: 287932, amount: '€9' },
-              { tier: 12, match: 'Match 2 + 1 Star', winners: 892174, amount: '€7' }
+              { tier: 12, match: 'Match 2 + 1 Star', winners: 892174, amount: '€7' },
             ]
           });
         } else {
@@ -191,9 +191,7 @@ const DrawDetails = () => {
   };
 
   // Handle draw visualization completion
-  const handleDrawComplete = (results) => {
-    console.log('Draw completed with results:', results);
-  };
+  const handleDrawComplete = () => {};
 
   if (loading) {
     return (
@@ -417,7 +415,7 @@ const DrawDetails = () => {
                   <div className="text-center py-4">
                     <FaTicketAlt size={48} style={{ opacity: 0.5, marginBottom: '1rem' }} />
                     <h4>No Tickets Found</h4>
-                    <p>You don't have any tickets for this draw.</p>
+                    <p>You don&apos;t have any tickets for this draw.</p>
                     <Link to="/lotteries">
                       <Button variant="primary" className="mt-2">Buy Tickets for Next Draw</Button>
                     </Link>
@@ -429,12 +427,12 @@ const DrawDetails = () => {
         </Card.Body>
       </Card>
 
-      {/* Check your tickets CTA - Only show on results tab and if user hasn't checked 'mytickets' tab */}
+      {/* Check your tickets CTA - Only show on results tab and if user has not checked 'mytickets' tab */}
       {activeTab === 'results' && (
         <Card className="text-center bg-light">
           <Card.Body>
             <h3>Check Your Tickets</h3>
-            <p>See if you've won a prize in this draw</p>
+            <p>See if you&apos;ve won a prize in this draw</p>
             <Button 
               variant="success" 
               size="lg"

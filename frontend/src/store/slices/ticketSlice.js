@@ -1,8 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
-import logger from '../../services/logger';
 
-const API_URL = process.env.REACT_APP_API_URL || '/api';
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
 // Async thunks
 export const fetchUserTickets = createAsyncThunk(
@@ -224,26 +223,7 @@ const ticketSlice = createSlice({
       })
       .addCase(fetchUserTickets.fulfilled, (state, action) => {
         state.status = 'succeeded';
-        // Standardized handling of API response
-        const response = action.payload;
-        if (response && typeof response === 'object') {
-          // Handle paginated response (DRF PageNumberPagination)
-          if (response.results && Array.isArray(response.results)) {
-            state.userTickets = response.results;
-          }
-          // Handle direct array response
-          else if (Array.isArray(response)) {
-            state.userTickets = response;
-          }
-          // Handle non-array response - fallback to empty array
-          else {
-            logger.warn('TicketSlice', 'Unexpected userTickets response format', response);
-            state.userTickets = [];
-          }
-        } else {
-          // Handle null/undefined response
-          state.userTickets = [];
-        }
+        state.userTickets = action.payload;
       })
       .addCase(fetchUserTickets.rejected, (state, action) => {
         state.status = 'failed';
@@ -275,13 +255,7 @@ const ticketSlice = createSlice({
         
         // Add purchased tickets to user tickets list
         if (action.payload.tickets && Array.isArray(action.payload.tickets)) {
-          // Ensure userTickets is an array before spreading
-          const currentTickets = Array.isArray(state.userTickets) ? state.userTickets : [];
-          // Avoid duplicates by checking ticket IDs
-          const newTickets = action.payload.tickets.filter(newTicket => 
-            !currentTickets.some(existingTicket => existingTicket.id === newTicket.id)
-          );
-          state.userTickets = [...currentTickets, ...newTickets];
+          state.userTickets = [...state.userTickets, ...action.payload.tickets];
         }
       })
       .addCase(purchaseTicket.rejected, (state, action) => {

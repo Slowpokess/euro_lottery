@@ -1,6 +1,7 @@
 import store from '../store';
-import { refreshToken, logoutUser } from '../store/slices/authSlice';
+import { logoutUser } from '../store/slices/authSlice';
 import { checkTokenExpiration } from './authInit';
+import logger from './logger';
 
 /**
  * Класс для мониторинга JWT токенов
@@ -28,7 +29,7 @@ class TokenMonitor {
       this.checkTokens();
     }, this.checkFrequency);
     
-    console.log('Token monitoring started');
+    logger.info('tokenMonitor', 'Token monitoring started');
     
     // Сразу выполняем первую проверку
     this.checkTokens();
@@ -43,7 +44,7 @@ class TokenMonitor {
     if (this.monitorInterval) {
       clearInterval(this.monitorInterval);
       this.monitorInterval = null;
-      console.log('Token monitoring stopped');
+      logger.info('tokenMonitor', 'Token monitoring stopped');
     }
     
     return this;
@@ -66,7 +67,7 @@ class TokenMonitor {
       // Проверка срока действия refresh токена
       const isRefreshExpired = checkTokenExpiration(refreshToken);
       if (isRefreshExpired) {
-        console.log('Refresh token expired, logging out...');
+        logger.warn('tokenMonitor', 'Refresh token expired, logging out');
         // Если refresh токен истек, выполняем выход
         store.dispatch(logoutUser());
         this.stopMonitoring();
@@ -82,18 +83,18 @@ class TokenMonitor {
         
         // Если токен истекает в ближайшие 5 минут, обновляем его
         if (timeUntilExpiry <= this.tokenRefreshBuffer) {
-          console.log(`Access token expires in ${Math.round(timeUntilExpiry / 1000 / 60)} minutes, refreshing...`);
+          logger.info('tokenMonitor', `Access token expires in ${Math.round(timeUntilExpiry / 1000 / 60)} minutes, refreshing`);
           store.dispatch(refreshToken());
         }
       } catch (error) {
-        console.error('Error checking access token expiry:', error);
+        logger.error('tokenMonitor', 'Error checking access token expiry', error);
         // Если не удалось проверить токен, пробуем его обновить
         store.dispatch(refreshToken());
       }
       
       return true;
     } catch (error) {
-      console.error('Token check error:', error);
+      logger.error('tokenMonitor', 'Token check error', error);
       return false;
     }
   }

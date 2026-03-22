@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Navigate, Link } from 'react-router-dom';
-import { Container, Image } from 'react-bootstrap';
+import { Container } from 'react-bootstrap';
 import { useSelector } from 'react-redux';
 import { FaTicketAlt } from 'react-icons/fa';
 import { useTheme } from '../context/ThemeContext';
@@ -10,7 +10,7 @@ const AuthLayout = () => {
   const theme = useTheme();
   
   // If already authenticated, redirect to dashboard
-  if (isAuthenticated) {
+  if (isAuthenticated || localStorage.getItem('isLoggedIn') === 'true') {
     return <Navigate to="/" replace />;
   }
 

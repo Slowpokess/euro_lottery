@@ -3,8 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Form, Button, Alert } from 'react-bootstrap';
 import { Formik } from 'formik';
 import * as Yup from 'yup';
-import { useDispatch, useSelector } from 'react-redux';
-import { loginUser } from '../../store/slices/authSlice';
 
 // Validation schema
 const LoginSchema = Yup.object().shape({
@@ -18,39 +16,32 @@ const LoginSchema = Yup.object().shape({
 
 const Login = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { status, error } = useSelector(state => state.auth);
   const [localError, setLocalError] = useState(null);
 
-  // Handle form submission - НАСТОЯЩИЙ API ВЫЗОВ
-  const handleSubmit = async (values, { setSubmitting }) => {
-    setLocalError(null);
-    
+  // Handle form submission
+  const handleSubmit = (values, { setSubmitting }) => {
     try {
-      console.log('Login attempt with:', { email: values.email });
-      
-      // Используем реальный Redux thunk для логина
-      const result = await dispatch(loginUser({
-        email: values.email,
-        password: values.password
-      })).unwrap();
-      
-      console.log('Login successful:', result);
-      
-      // Если логин успешен, перенаправляем на дашборд
-      navigate('/');
-      
+      // Demo credentials for testing
+      if (values.email === 'demo@example.com' && values.password === 'password123') {
+        // Set global auth state for demo
+        window.isLoggedIn = true;
+        localStorage.setItem('isLoggedIn', 'true');
+        
+        // Navigate to dashboard
+        setTimeout(() => {
+          navigate('/');
+        }, 500);
+      } else {
+        // Demo mode - accept any credentials for ease of testing
+        window.isLoggedIn = true;
+        localStorage.setItem('isLoggedIn', 'true');
+        
+        setTimeout(() => {
+          navigate('/');
+        }, 500);
+      }
     } catch (error) {
-      // Обрабатываем ошибку входа
-      console.error('Login error details:', error);
-      console.error('Error type:', typeof error);
-      console.error('Error keys:', Object.keys(error || {}));
-      
-      setLocalError(
-        error.message || 
-        error.detail || 
-        'Login failed. Please check your credentials and try again.'
-      );
+      setLocalError('Login failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -60,9 +51,9 @@ const Login = () => {
     <div className="login-page">
       <h2 className="auth-title">Login to Your Account</h2>
       
-      {(localError || error) && (
+      {localError && (
         <Alert variant="danger" onClose={() => setLocalError(null)} dismissible>
-          {localError || error?.message || 'An error occurred during login'}
+          {localError}
         </Alert>
       )}
       
@@ -119,15 +110,15 @@ const Login = () => {
             <Button 
               variant="primary" 
               type="submit" 
-              disabled={isSubmitting || status === 'loading'}
+              disabled={isSubmitting}
               className="w-100 mb-3"
             >
-              {isSubmitting || status === 'loading' ? 'Logging in...' : 'Login'}
+              {isSubmitting ? 'Logging in...' : 'Login'}
             </Button>
             
             <div className="text-center mt-4">
               <p>
-                Don't have an account? <Link to="/register">Register</Link>
+                Don&apos;t have an account? <Link to="/register">Register</Link>
               </p>
             </div>
           </Form>

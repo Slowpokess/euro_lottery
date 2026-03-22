@@ -1,12 +1,18 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Badge, Button, Card, Col, Container, Form, Row, Spinner } from 'react-bootstrap';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Button, Form, Alert, Spinner, Badge } from 'react-bootstrap';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import apiService from '../../services/api';
+import store from '../../store';
+import { buildFallbackDraws, buildFallbackLottery, normalizeDraw, normalizeLotteryGame } from './lotteryUiData';
 
 const BuyTickets = () => {
   const { id: lotteryId, drawId } = useParams();
   const navigate = useNavigate();
+  const profileBalance = store.getState().user?.profile?.balance;
+
   const [loading, setLoading] = useState(true);
+  const [isPurchasing, setIsPurchasing] = useState(false);
   const [lottery, setLottery] = useState(null);
   const [draw, setDraw] = useState(null);
   const [selectedNumbers, setSelectedNumbers] = useState([]);
@@ -15,150 +21,193 @@ const BuyTickets = () => {
   const [randomSelection, setRandomSelection] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  
-  // Mock user balance from Redux
-  const userBalance = 100; // This would come from Redux state
-  
-  // Mock lottery data - in a real app, this would come from Redux
+  const [userBalance, setUserBalance] = useState(() => Number(profileBalance ?? 100));
+
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      // Find lottery by id
-      const lotteryData = {
-        id: parseInt(lotteryId),
-        name: 'EuroMillions',
-        description: 'Play Europe\'s biggest lottery game with huge jackpots!',
-        currentJackpot: '€130,000,000',
-        ticketPrice: 2.50,
-        image: 'https://via.placeholder.com/300x200?text=EuroMillions',
-        status: 'active',
-        selectionRange: {
-          main: { min: 1, max: 50, required: 5 },
-          luckyStars: { min: 1, max: 12, required: 2 }
+    if (profileBalance !== undefined && profileBalance !== null) {
+      setUserBalance(Number(profileBalance));
+    }
+  }, [profileBalance]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadData = async () => {
+      setLoading(true);
+
+      try {
+        const [lotteryResponse, drawResponse] = await Promise.all([
+          apiService.lottery.getLotteryDetails(lotteryId, { forceRefresh: true }),
+          apiService.lottery.getDrawDetails(drawId, { forceRefresh: true }),
+        ]);
+
+        if (!isMounted) {
+          return;
         }
-      };
-      
-      const drawData = {
-        id: parseInt(drawId),
-        lotteryId: parseInt(lotteryId),
-        drawDate: '2025-04-26T20:00:00',
-        status: 'upcoming',
-        jackpot: '€130,000,000',
-        ticketsAvailable: true
-      };
-      
-      setLottery(lotteryData);
-      setDraw(drawData);
-      setLoading(false);
-    }, 1000);
-  }, [lotteryId, drawId]);
-  
-  // Format date nicely
-  const formatDate = (dateString) => {
-    const options = { 
-      weekday: 'long', 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+
+        const normalizedLottery = normalizeLotteryGame(lotteryResponse?.data || lotteryResponse, lotteryId);
+        const normalizedDraw = normalizeDraw(drawResponse?.data || drawResponse, lotteryId);
+
+        setLottery({
+          ...normalizedLottery,
+          currentJackpot: normalizedDraw.jackpot || normalizedLottery.currentJackpot,
+          nextDrawDate: normalizedDraw.drawDate || normalizedLottery.nextDrawDate,
+        });
+        setDraw(normalizedDraw);
+      } catch (_error) {
+        if (!isMounted) {
+          return;
+        }
+
+        const fallbackLottery = buildFallbackLottery(lotteryId);
+        const fallbackDraw = buildFallbackDraws(lotteryId, drawId).find((item) => item.id === Number(drawId))
+          || buildFallbackDraws(lotteryId, drawId)[0];
+
+        setLottery(fallbackLottery);
+        setDraw(fallbackDraw);
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
     };
-    return new Date(dateString).toLocaleDateString(undefined, options);
-  };
-  
-  // Handle number selection
+
+    loadData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [drawId, lotteryId]);
+
+  const formatDate = (dateString) => new Date(dateString).toLocaleDateString(undefined, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
   const toggleMainNumber = (number) => {
-    if (randomSelection) return;
-    
+    if (randomSelection || !lottery) {
+      return;
+    }
+
     if (selectedNumbers.includes(number)) {
-      setSelectedNumbers(selectedNumbers.filter(n => n !== number));
-    } else {
-      if (selectedNumbers.length < lottery.selectionRange.main.required) {
-        setSelectedNumbers([...selectedNumbers, number]);
-      }
+      setSelectedNumbers(selectedNumbers.filter((item) => item !== number));
+      return;
+    }
+
+    if (selectedNumbers.length < lottery.selectionRange.main.required) {
+      setSelectedNumbers([...selectedNumbers, number].sort((a, b) => a - b));
     }
   };
-  
-  // Handle lucky star selection
+
   const toggleLuckyStar = (number) => {
-    if (randomSelection) return;
-    
+    if (randomSelection || !lottery) {
+      return;
+    }
+
     if (selectedLuckyStars.includes(number)) {
-      setSelectedLuckyStars(selectedLuckyStars.filter(n => n !== number));
-    } else {
-      if (selectedLuckyStars.length < lottery.selectionRange.luckyStars.required) {
-        setSelectedLuckyStars([...selectedLuckyStars, number]);
-      }
+      setSelectedLuckyStars(selectedLuckyStars.filter((item) => item !== number));
+      return;
+    }
+
+    if (selectedLuckyStars.length < lottery.selectionRange.luckyStars.required) {
+      setSelectedLuckyStars([...selectedLuckyStars, number].sort((a, b) => a - b));
     }
   };
-  
-  // Generate random selection
+
+  const generateRandomSet = (count, min, max) => {
+    const values = new Set();
+    while (values.size < count) {
+      values.add(Math.floor(Math.random() * (max - min + 1)) + min);
+    }
+    return [...values].sort((a, b) => a - b);
+  };
+
   const generateRandomNumbers = () => {
-    const main = [];
-    const stars = [];
-    
-    // Generate main numbers
-    while (main.length < lottery.selectionRange.main.required) {
-      const random = Math.floor(Math.random() * lottery.selectionRange.main.max) + lottery.selectionRange.main.min;
-      if (!main.includes(random)) {
-        main.push(random);
-      }
+    if (!lottery) {
+      return;
     }
-    
-    // Generate lucky stars
-    while (stars.length < lottery.selectionRange.luckyStars.required) {
-      const random = Math.floor(Math.random() * lottery.selectionRange.luckyStars.max) + lottery.selectionRange.luckyStars.min;
-      if (!stars.includes(random)) {
-        stars.push(random);
-      }
-    }
-    
-    setSelectedNumbers(main.sort((a, b) => a - b));
-    setSelectedLuckyStars(stars.sort((a, b) => a - b));
+
+    setSelectedNumbers(
+      generateRandomSet(
+        lottery.selectionRange.main.required,
+        lottery.selectionRange.main.min,
+        lottery.selectionRange.main.max
+      )
+    );
+    setSelectedLuckyStars(
+      generateRandomSet(
+        lottery.selectionRange.luckyStars.required,
+        lottery.selectionRange.luckyStars.min,
+        lottery.selectionRange.luckyStars.max
+      )
+    );
     setRandomSelection(true);
   };
-  
-  // Clear selections
+
   const clearSelections = () => {
     setSelectedNumbers([]);
     setSelectedLuckyStars([]);
     setRandomSelection(false);
   };
-  
-  // Calculate total cost
-  const totalCost = numTickets * lottery?.ticketPrice || 0;
-  
-  // Check if selection is complete
-  const isSelectionComplete = selectedNumbers.length === lottery?.selectionRange.main.required &&
-                             selectedLuckyStars.length === lottery?.selectionRange.luckyStars.required;
-  
-  // Handle purchase
-  const handlePurchase = () => {
-    // Validate balance
+
+  const totalCost = useMemo(
+    () => (lottery ? Number(numTickets || 0) * Number(lottery.ticketPrice || 0) : 0),
+    [lottery, numTickets]
+  );
+
+  const isSelectionComplete = selectedNumbers.length === lottery?.selectionRange.main.required
+    && selectedLuckyStars.length === lottery?.selectionRange.luckyStars.required;
+
+  const handlePurchase = async () => {
+    setErrorMessage('');
+
     if (userBalance < totalCost) {
       setErrorMessage('Insufficient funds. Please add money to your wallet.');
       return;
     }
-    
-    // Validate selection
+
     if (!isSelectionComplete) {
       setErrorMessage('Please complete your number selection before purchasing tickets.');
       return;
     }
-    
-    // Simulate API call to purchase tickets
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+
+    setIsPurchasing(true);
+
+    try {
+      const tickets = Array.from({ length: Number(numTickets) || 1 }, () => ({
+        main_numbers: selectedNumbers,
+        extra_numbers: selectedLuckyStars,
+      }));
+
+      const response = await apiService.lottery.purchaseTicket({
+        draw_id: Number(drawId),
+        tickets,
+      });
+
+      const payload = response?.data || response;
+      if (payload?.current_balance !== undefined) {
+        setUserBalance(Number(payload.current_balance));
+      } else {
+        setUserBalance((current) => Number(current) - totalCost);
+      }
+
       setSuccessMessage(`Successfully purchased ${numTickets} ticket(s) for the draw on ${formatDate(draw.drawDate)}.`);
-      
-      // Redirect to tickets page after a delay
+
       setTimeout(() => {
         navigate('/my-tickets');
       }, 3000);
-    }, 1500);
+    } catch (error) {
+      const apiError = error?.response?.data?.error || error?.response?.data?.message;
+      setErrorMessage(apiError || 'Failed to purchase ticket. Please try again.');
+    } finally {
+      setIsPurchasing(false);
+    }
   };
-  
+
   if (loading && !lottery) {
     return (
       <Container className="text-center my-5">
@@ -167,7 +216,7 @@ const BuyTickets = () => {
       </Container>
     );
   }
-  
+
   return (
     <Container className="py-4">
       <Row className="mb-4">
@@ -176,12 +225,10 @@ const BuyTickets = () => {
             &laquo; Back to Lottery Details
           </Link>
           <h1>Buy Tickets - {lottery?.name}</h1>
-          <p className="lead">
-            Draw date: {formatDate(draw?.drawDate)}
-          </p>
+          <p className="lead">Draw date: {draw?.drawDate ? formatDate(draw.drawDate) : 'TBA'}</p>
         </Col>
       </Row>
-      
+
       {successMessage && (
         <Alert variant="success" onClose={() => setSuccessMessage('')} dismissible>
           <Alert.Heading>Purchase Successful!</Alert.Heading>
@@ -193,50 +240,47 @@ const BuyTickets = () => {
           </div>
         </Alert>
       )}
-      
+
       {errorMessage && (
         <Alert variant="danger" onClose={() => setErrorMessage('')} dismissible>
           {errorMessage}
         </Alert>
       )}
-      
+
       <Row>
         <Col lg={8}>
           <Card className="mb-4">
             <Card.Body>
               <Card.Title>Select Your Numbers</Card.Title>
               <p>
-                Choose {lottery?.selectionRange.main.required} numbers from 1-{lottery?.selectionRange.main.max} and {lottery?.selectionRange.luckyStars.required} Lucky Stars from 1-{lottery?.selectionRange.luckyStars.max}.
+                Choose {lottery?.selectionRange.main.required} numbers from 1-{lottery?.selectionRange.main.max}
+                {' '}and {lottery?.selectionRange.luckyStars.required} Lucky Stars from 1-{lottery?.selectionRange.luckyStars.max}.
               </p>
-              
+
               <div className="d-flex justify-content-end mb-3">
-                <Button 
-                  variant="outline-primary" 
-                  className="me-2" 
-                  onClick={generateRandomNumbers}
-                >
+                <Button variant="outline-primary" className="me-2" onClick={generateRandomNumbers}>
                   Quick Pick
                 </Button>
-                <Button 
-                  variant="outline-secondary" 
+                <Button
+                  variant="outline-secondary"
                   onClick={clearSelections}
                   disabled={selectedNumbers.length === 0 && selectedLuckyStars.length === 0}
                 >
                   Clear
                 </Button>
               </div>
-              
+
               <h5>Main Numbers</h5>
               <div className="number-grid mb-4">
                 <Row xs={5} md={10} className="g-2">
-                  {Array.from({ length: lottery?.selectionRange.main.max || 0 }, (_, i) => i + 1).map(number => (
+                  {Array.from({ length: lottery?.selectionRange.main.max || 0 }, (_, index) => index + 1).map((number) => (
                     <Col key={number} className="text-center">
                       <Button
                         variant={selectedNumbers.includes(number) ? 'primary' : 'outline-primary'}
                         className="number-button rounded-circle"
                         onClick={() => toggleMainNumber(number)}
                         disabled={!selectedNumbers.includes(number) && selectedNumbers.length >= lottery?.selectionRange.main.required}
-                        style={{ width: '40px', height: '40px', padding: '0' }}
+                        style={{ width: '40px', height: '40px', padding: 0 }}
                       >
                         {number}
                       </Button>
@@ -244,18 +288,18 @@ const BuyTickets = () => {
                   ))}
                 </Row>
               </div>
-              
+
               <h5>Lucky Stars</h5>
               <div className="lucky-star-grid">
                 <Row xs={6} md={12} className="g-2">
-                  {Array.from({ length: lottery?.selectionRange.luckyStars.max || 0 }, (_, i) => i + 1).map(number => (
+                  {Array.from({ length: lottery?.selectionRange.luckyStars.max || 0 }, (_, index) => index + 1).map((number) => (
                     <Col key={number} className="text-center">
                       <Button
                         variant={selectedLuckyStars.includes(number) ? 'warning' : 'outline-warning'}
                         className="number-button rounded-circle"
                         onClick={() => toggleLuckyStar(number)}
                         disabled={!selectedLuckyStars.includes(number) && selectedLuckyStars.length >= lottery?.selectionRange.luckyStars.required}
-                        style={{ width: '40px', height: '40px', padding: '0' }}
+                        style={{ width: '40px', height: '40px', padding: 0 }}
                       >
                         {number}
                       </Button>
@@ -266,17 +310,17 @@ const BuyTickets = () => {
             </Card.Body>
           </Card>
         </Col>
-        
+
         <Col lg={4}>
           <Card className="mb-4">
             <Card.Body>
               <Card.Title>Your Selection</Card.Title>
-              
+
               <div className="mb-3">
                 <h6>Main Numbers:</h6>
                 {selectedNumbers.length > 0 ? (
                   <div>
-                    {selectedNumbers.map(number => (
+                    {selectedNumbers.map((number) => (
                       <Badge bg="primary" className="me-1 p-2" key={number}>
                         {number}
                       </Badge>
@@ -286,12 +330,12 @@ const BuyTickets = () => {
                   <p className="text-muted">No numbers selected</p>
                 )}
               </div>
-              
+
               <div className="mb-4">
                 <h6>Lucky Stars:</h6>
                 {selectedLuckyStars.length > 0 ? (
                   <div>
-                    {selectedLuckyStars.map(number => (
+                    {selectedLuckyStars.map((number) => (
                       <Badge bg="warning" text="dark" className="me-1 p-2" key={number}>
                         {number}
                       </Badge>
@@ -301,39 +345,37 @@ const BuyTickets = () => {
                   <p className="text-muted">No lucky stars selected</p>
                 )}
               </div>
-              
+
               <div className="mb-3">
-                <Form.Group>
+                <Form.Group controlId="ticket-count">
                   <Form.Label>Number of Tickets</Form.Label>
                   <Form.Control
                     type="number"
                     min="1"
                     max="10"
                     value={numTickets}
-                    onChange={(e) => setNumTickets(parseInt(e.target.value) || 1)}
+                    onChange={(event) => setNumTickets(Math.max(1, parseInt(event.target.value, 10) || 1))}
                   />
-                  <Form.Text className="text-muted">
-                    Maximum 10 tickets per purchase
-                  </Form.Text>
+                  <Form.Text className="text-muted">Maximum 10 tickets per purchase</Form.Text>
                 </Form.Group>
               </div>
-              
+
               <div className="mb-3">
                 <h5>Total Cost: €{totalCost.toFixed(2)}</h5>
-                <p className="text-muted">Your balance: €{userBalance.toFixed(2)}</p>
+                <p className="text-muted">Your balance: €{Number(userBalance).toFixed(2)}</p>
               </div>
-              
+
               <div className="d-grid">
-                <Button 
-                  variant="success" 
+                <Button
+                  variant="success"
                   size="lg"
                   onClick={handlePurchase}
-                  disabled={loading || !isSelectionComplete || userBalance < totalCost}
+                  disabled={isPurchasing || !isSelectionComplete || userBalance < totalCost}
                 >
-                  {loading ? 'Processing...' : 'Purchase Tickets'}
+                  {isPurchasing ? 'Processing...' : 'Purchase Tickets'}
                 </Button>
               </div>
-              
+
               {userBalance < totalCost && (
                 <div className="mt-3 text-center">
                   <Link to="/deposit">
@@ -343,14 +385,14 @@ const BuyTickets = () => {
               )}
             </Card.Body>
           </Card>
-          
+
           <Card className="mb-4">
             <Card.Body>
               <Card.Title>Game Details</Card.Title>
               <p><strong>Lottery:</strong> {lottery?.name}</p>
-              <p><strong>Draw Date:</strong> {formatDate(draw?.drawDate)}</p>
+              <p><strong>Draw Date:</strong> {draw?.drawDate ? formatDate(draw.drawDate) : 'TBA'}</p>
               <p><strong>Jackpot:</strong> {draw?.jackpot}</p>
-              <p><strong>Ticket Price:</strong> €{lottery?.ticketPrice.toFixed(2)}</p>
+              <p><strong>Ticket Price:</strong> €{Number(lottery?.ticketPrice || 0).toFixed(2)}</p>
             </Card.Body>
           </Card>
         </Col>

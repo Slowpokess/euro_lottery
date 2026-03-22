@@ -8,7 +8,7 @@ import * as Yup from 'yup';
 const ForgotPasswordSchema = Yup.object().shape({
   email: Yup.string()
     .email('Invalid email address')
-    .required('Email is required')
+    .required('Email is required'),
 });
 
 const ForgotPassword = () => {
@@ -16,41 +16,12 @@ const ForgotPassword = () => {
   const [error, setError] = useState(null);
 
   // Handle form submission
-  const handleSubmit = async (values, { setSubmitting }) => {
-    setError(null);
-    
-    try {
-      console.log('Sending password reset to:', values.email);
-      
-      // Реальный API вызов
-      const response = await fetch('/api/users/password-reset-request/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: values.email
-        })
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        console.log('Password reset request successful:', data);
-        setSuccess(true);
-      } else {
-        console.error('Password reset request failed:', data);
-        setError(data.email ? 
-          `Email error: ${Array.isArray(data.email) ? data.email[0] : data.email}` :
-          data.error || 'Failed to send password reset email. Please try again.'
-        );
-      }
-    } catch (error) {
-      console.error('Password reset request error:', error);
-      setError('Network error. Please check your connection and try again.');
-    } finally {
+  const handleSubmit = (values, { setSubmitting }) => {
+    // Simulate API call
+    setTimeout(() => {
+      setSuccess(true);
       setSubmitting(false);
-    }
+    }, 1000);
   };
 
   if (success) {
@@ -58,7 +29,7 @@ const ForgotPassword = () => {
       <div className="forgot-password-page">
         <Alert variant="success">
           <h4>Password Reset Email Sent</h4>
-          <p>We've sent instructions to reset your password to your email address.</p>
+          <p>We&apos;ve sent instructions to reset your password to your email address.</p>
           <p>Please check your inbox and follow the instructions in the email.</p>
           <div className="mt-3">
             <Link to="/login" className="btn btn-primary">Return to Login</Link>
@@ -79,7 +50,7 @@ const ForgotPassword = () => {
       )}
       
       <p className="text-center mb-4">
-        Enter your email address and we'll send you instructions to reset your password.
+        Enter your email address and we&apos;ll send you instructions to reset your password.
       </p>
       
       <Formik

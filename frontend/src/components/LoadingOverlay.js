@@ -1,5 +1,4 @@
 import React, { useContext, createContext, useReducer, useEffect } from 'react';
-import PropTypes from 'prop-types';
 import { Spinner } from 'react-bootstrap';
 import { useTheme } from '../context/ThemeContext';
 
@@ -341,23 +340,4 @@ export const LoadingPlaceholder = ({ height, width, text, isLoading }) => {
   );
 };
 
-// PropTypes для компонентов
-MinimalLoadingIndicator.propTypes = {
-  position: PropTypes.oneOf(['top-left', 'top-right', 'bottom-left', 'bottom-right'])
-};
-
-ApiLoadingMonitor.propTypes = {
-  apiCounter: PropTypes.number.isRequired
-};
-
-LoadingPlaceholder.propTypes = {
-  height: PropTypes.string,
-  width: PropTypes.string,
-  text: PropTypes.string,
-  isLoading: PropTypes.bool.isRequired
-};
-
-// Main LoadingOverlay component for compatibility
-const LoadingOverlay = LoadingPlaceholder;
-
-export default LoadingOverlay;
+export default GlobalLoadingOverlay;
